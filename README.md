@@ -80,14 +80,15 @@ shadowtheimpure tested these in the real app on Ubuntu 24.04, running inside Win
 Tested only by Claude:
 
 - The (fake) Nexus key is saved in GNOME Keyring, also when no wallet exists yet. Other keyrings that support Secret Service should work, but haven't been tested.
+- Nexus links for Free accounts: a fake link reaches the app, and your own link setting is put back. This hasn't been tried with a real Free account or on KDE.
 
-Linux doesn't support Free Nexus accounts or the Flatpak version of OpenMW yet. The first Linux version won't offer Portable lists.
+Linux doesn't support the Flatpak version of OpenMW. The first Linux version won't offer Portable lists.
 ## Not tested yet
 
 - Updating a list to a newer version, including with mods turned off or your own mods added
 - Installing a whole list with a Free account
 - `.rar` mods split into several files
-- Other Linux distros and desktops, and changing a list on Linux
+- Other Linux distros and desktops, Free accounts on Linux, and changing a list on Linux
 - Everything on macOS
 ## Building
 

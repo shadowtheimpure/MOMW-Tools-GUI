@@ -86,7 +86,7 @@
         <li><strong>Premium:</strong> mods download by themselves.</li>
         <li>
           <strong>Free:</strong> Nexus pages open in your browser one at a time. Click Slow download on each. This works
-          on Windows only.
+          on Windows and Linux.
         </li>
       </ul>
       <p>With a Free account, this app opens Nexus download links during the install. Your own setting is put back when it ends.</p>

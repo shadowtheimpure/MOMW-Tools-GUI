@@ -11,6 +11,10 @@ pub mod lists;
 pub mod locations;
 pub mod nexus;
 pub mod nxm;
+// Its tests run everywhere.
+#[cfg(any(test, target_os = "linux"))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod nxm_linux;
 pub mod own;
 pub mod pack;
 pub mod play;

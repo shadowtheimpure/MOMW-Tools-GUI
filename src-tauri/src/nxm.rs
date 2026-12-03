@@ -1,6 +1,6 @@
 //! Nexus download links (`nxm://`), for Free accounts (docs/PLAN.md §4.3).
 //!
-//! While an install runs, Windows opens these links with this program, which
+//! While an install runs, the system opens these links with this program, which
 //! passes each one to umo and exits. The earlier setting is saved to a file
 //! before anything changes, and is put back afterwards.
 
@@ -172,7 +172,7 @@ mod imp {
 
 #[cfg(windows)]
 const BASE: &str = r"Software\Classes\nxm";
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 const FILE: &str = "nxm-backup.json";
 
 /// Nexus links go to this program until it is dropped.
@@ -194,7 +194,24 @@ pub fn borrow(data_dir: &Path) -> Result<Borrowed, String> {
     Ok(Borrowed(data_dir.to_path_buf()))
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+pub fn borrow(data_dir: &Path) -> Result<Borrowed, String> {
+    // An AppImage runs from a temporary folder; this names the file itself.
+    let exe = match std::env::var_os("APPIMAGE") {
+        Some(p) => p.into(),
+        None => std::env::current_exe().map_err(|e| format!("Couldn't find this program: {e}"))?,
+    };
+    let exe = exe.to_str().ok_or("This app's folder has a name that Nexus links can't use. Move the app.")?;
+    let places = crate::nxm_linux::Places::real().ok_or(NO_HOME)?;
+    crate::nxm_linux::borrow(&places, &data_dir.join(FILE), exe, FLAG)?;
+    crate::nxm_linux::tell_desktop();
+    Ok(Borrowed(data_dir.to_path_buf()))
+}
+
+#[cfg(target_os = "linux")]
+const NO_HOME: &str = "Your home folder couldn't be found.";
+
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn borrow(_: &Path) -> Result<Borrowed, String> {
     Err("Free Nexus accounts aren't supported on this system yet. Premium accounts are.".into())
 }
@@ -205,7 +222,18 @@ pub fn restore(data_dir: &Path) -> Result<(), String> {
     imp::restore(BASE, &data_dir.join(FILE))
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+pub fn restore(data_dir: &Path) -> Result<(), String> {
+    let file = data_dir.join(FILE);
+    if !file.exists() {
+        return Ok(());
+    }
+    crate::nxm_linux::restore(&crate::nxm_linux::Places::real().ok_or(NO_HOME)?, &file)?;
+    crate::nxm_linux::tell_desktop();
+    Ok(())
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn restore(_: &Path) -> Result<(), String> {
     Ok(())
 }
@@ -284,6 +312,35 @@ mod tests {
         assert!(!file.exists());
 
         hkcu.delete_subkey_all(&top).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Borrows the real setting. Use a HOME of its own, and set APPIMAGE to
+    /// the built program and MOMW_TEST_OPEN to a program that opens links.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore]
+    fn real_link() {
+        use std::process::Command;
+        let dir = std::env::temp_dir().join(format!("momw-link-{}", crate::instance::new_id()));
+        let ask = || {
+            let o = Command::new("xdg-mime").args(["query", "default", "x-scheme-handler/nxm"]).output();
+            String::from_utf8_lossy(&o.unwrap().stdout).trim().to_string()
+        };
+        let before = ask();
+        let l = TcpListener::bind(UMO).unwrap();
+        let held = borrow(&dir).unwrap();
+        println!("before {before:?}, during {:?}", ask());
+        let link = "nxm://morrowind/mods/1/files/2?key=FAKE&expires=3&user_id=4";
+        let mut open = Command::new("sh");
+        open.args(["-c", &std::env::var("MOMW_TEST_OPEN").unwrap(), "sh", link]).spawn().unwrap();
+        let (mut s, _) = l.accept().unwrap();
+        let mut buf = [0u8; 200];
+        let n = s.read(&mut buf).unwrap();
+        s.write_all(b"OK").unwrap();
+        assert_eq!(String::from_utf8_lossy(&buf[..n]), link);
+        drop(held);
+        assert_eq!(ask(), before);
         let _ = std::fs::remove_dir_all(dir);
     }
 }
