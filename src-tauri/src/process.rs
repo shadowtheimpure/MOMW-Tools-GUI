@@ -14,7 +14,33 @@ pub fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
+    #[cfg(target_os = "linux")]
+    for (name, value) in appimage_changes(std::env::vars_os()) {
+        match value {
+            Some(v) => cmd.env(name, v),
+            None => cmd.env_remove(name),
+        };
+    }
     cmd
+}
+
+/// An AppImage starts with settings that only suit its own libraries. Its
+/// AppRun keeps the earlier values in `MOMW_WAS_...`, empty if there was none.
+/// Returns what to change for other programs.
+#[cfg(any(test, target_os = "linux"))]
+fn appimage_changes(
+    vars: impl Iterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+) -> Vec<(String, Option<std::ffi::OsString>)> {
+    let mut out = Vec::new();
+    for (saved, value) in vars {
+        let Some(name) = saved.to_str().and_then(|s| s.strip_prefix("MOMW_WAS_")) else { continue };
+        out.push((name.to_string(), Some(value).filter(|v| !v.is_empty())));
+        out.push((format!("MOMW_WAS_{name}"), None));
+    }
+    if !out.is_empty() {
+        out.extend(["APPDIR", "APPIMAGE", "ARGV0", "OWD"].map(|n| (n.to_string(), None)));
+    }
+    out
 }
 
 /// A started program and everything it starts. All of it ends on `kill`, and
@@ -212,6 +238,18 @@ fn read_all<R: std::io::Read>(r: Option<&mut R>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn other_programs_dont_get_appimage_settings() {
+        let v = |l: &[(&str, &str)]| {
+            appimage_changes(l.iter().map(|(a, b)| (a.into(), b.into())).collect::<Vec<_>>().into_iter())
+        };
+        assert!(v(&[("PATH", "/bin"), ("APPIMAGE", "/x")]).is_empty(), "not started by our AppRun");
+        let c = v(&[("MOMW_WAS_PATH", "/bin"), ("MOMW_WAS_GTK_PATH", "")]);
+        assert!(c.contains(&("PATH".into(), Some("/bin".into()))));
+        assert!(c.contains(&("GTK_PATH".into(), None)));
+        assert!(c.contains(&("MOMW_WAS_PATH".into(), None)) && c.contains(&("APPIMAGE".into(), None)));
+    }
 
     /// A Python program that saves when asked to stop, like umo, also while it
     /// waits for threads. Set MOMW_TEST_APP and MOMW_TEST_PYTHON.
