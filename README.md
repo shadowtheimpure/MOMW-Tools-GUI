@@ -9,7 +9,7 @@ Independent project, not affiliated with the Modding-OpenMW.com team. The full p
 | System | State |
 |---|---|
 | Windows | A [test version](https://github.com/shadowtheimpure/MOMW-Tools-GUI/releases) is available. Most features are tested. |
-| Linux | Testing has started. There is no build to download yet. |
+| Linux | The main steps work on Ubuntu in WSL. There is no build to download yet. |
 | macOS | Not tested. **The author does not own any Apple hardware, so macOS builds will inevitably be delayed.** |
 
 **Copy your saved games before you change a mod list.** Updating or changing a list can make them unplayable.
@@ -69,23 +69,25 @@ shadowtheimpure has tested everything here in the real app on Windows, unless a 
 
 ## Tested on Linux so far
 
-Tested only by Claude, on Ubuntu 24.04 running inside Windows (WSL):
+shadowtheimpure tested these in the real app on Ubuntu 24.04, running inside Windows (WSL), with a Standard list and a Premium account:
 
-- The app builds and opens.
-- It installs the real Linux Tools Pack, and the tools it checks start.
-- It opens the official OpenMW file for Linux.
-- It configures a copy of the Starter Pack, and the full check finds no problems.
-- OpenMW then opens to its main menu.
-- It saves a (fake) Nexus key in GNOME Keyring. Other keyrings that support Secret Service should work, but haven't been tested.
+- Add the Linux Tools Pack and the official OpenMW file.
+- Sign in to Nexus, and stay signed in after closing the app.
+- Install the whole Starter Pack, with download speeds shown, and stop and continue partway.
+- Configure the list and run the full check.
+- Start a new game, save it, and load it again.
+
+Tested only by Claude:
+
+- The (fake) Nexus key is saved in GNOME Keyring, also when no wallet exists yet. Other keyrings that support Secret Service should work, but haven't been tested.
 
 Linux doesn't support Free Nexus accounts or the Flatpak version of OpenMW yet. The first Linux version won't offer Portable lists.
-
 ## Not tested yet
 
 - Updating a list to a newer version, including with mods turned off or your own mods added
 - Installing a whole list with a Free account
 - `.rar` mods split into several files
-- Installing mods and playing on Linux, and using the app's own screens for this
+- Other Linux distros and desktops, and changing a list on Linux
 - Everything on macOS
 ## Building
 
