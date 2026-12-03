@@ -86,11 +86,12 @@ And on Linux Mint 22 in VirtualBox, with the AppImage, a Standard list and a Pre
 - Turn mods off and on again.
 - Add your own mods and remove them.
 - Prepare walking paths for characters.
+- Install with a Free account, clicking "Slow download" on each Nexus page, with stop and continue (tested with a few files, not a whole list).
 
 Tested only by Claude:
 
 - The (fake) Nexus key is saved in GNOME Keyring, also when no wallet exists yet. Other keyrings that support Secret Service should work, but haven't been tested.
-- Nexus links for Free accounts: a fake link reaches the app, and your own link setting is put back. This hasn't been tried with a real Free account or on KDE.
+- Nexus links for Free accounts: your own link setting is put back afterwards. Free accounts haven't been tried on KDE.
 
 Linux doesn't support the Flatpak version of OpenMW. The first Linux version won't offer Portable lists.
 
@@ -101,7 +102,7 @@ The AppImage needs a Linux version from about spring 2024 or later (glibc 2.39).
 - Updating a list to a newer version, including with mods turned off or your own mods added
 - Installing a whole list with a Free account
 - `.rar` mods split into several files
-- Other Linux distros and desktops, such as KDE, and Free accounts on Linux
+- Other Linux distros and desktops, such as KDE
 - Everything on macOS
 
 ## Building
