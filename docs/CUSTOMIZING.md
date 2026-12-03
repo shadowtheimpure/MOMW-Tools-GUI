@@ -2,12 +2,15 @@
 
 You can turn a list's mods off and add mods of your own. This guide shows how.
 
+The pictures use example mods. Red boxes show what to look at.
+
 > **Any of these changes can make your saved games unplayable. [Copy your saves](#1-copy-your-saved-games) first.**
 
 ## Contents
 
 - [The short version](#the-short-version)
 - [Before you start](#before-you-start)
+- [Run Configure](#run-configure)
 - [Turn mods off](#turn-mods-off)
 - [Turn mods back on](#turn-mods-back-on)
 - [Add your own mods](#add-your-own-mods)
@@ -34,6 +37,8 @@ Every change starts on **My mod lists**. Your changes reach the game only after 
 
 If the list isn't fully installed yet, run Install before Configure. The app tells you what to run next.
 
+![My mod lists, with Choose mods and My own mods marked](images/customize-mylists.png)
+
 ## Before you start
 
 ### 1. Copy your saved games
@@ -56,6 +61,17 @@ Close the game. Wait for any Install or Configure to finish.
 
 Change one or two things, run Configure, and try the game. If something breaks, you know what caused it.
 
+## Run Configure
+
+Do this after every change.
+
+1. Open **Configure** in the menu on the left.
+2. Pick your list under **Mod list**.
+3. **Standard list only:** tick **Change my normal OpenMW settings**.
+4. Click **Configure**. If the list is already set up, the button says **Configure again**.
+
+![The Configure screen, with the Configure button marked](images/customize-configure.png)
+
 ## Turn mods off
 
 1. Open **My mod lists**.
@@ -64,6 +80,8 @@ Change one or two things, run Configure, and try the game. If something breaks, 
 4. Read the warning. If asked, tick **I understand that my saved games may stop working**.
 5. Click **Save**.
 6. Run **Configure**. If the app says to run Install first, do that before Configure.
+
+![Choose mods: one mod is unticked, and the box to tick and Save are marked](images/customize-choose.png)
 
 **Good to know**
 
@@ -111,6 +129,8 @@ Read the mod's page before you add it. Look for three things:
 7. If you changed anything in steps 5 or 6, click **Save changes**. To drop unsaved changes, click **Undo changes**.
 8. Run **Configure**.
 
+![My own mods, with the box to tick, Add mod files and Add folders marked](images/customize-add.png)
+
 **Good to know**
 
 - The app makes its own copy. Your files stay as they are.
@@ -136,6 +156,8 @@ After you change this, click **Save changes** and run **Configure**.
 
 **Two of your mods in the same place?** The lower one on the screen loads later, so it wins. Use **Up** and **Down** to change the order.
 
+![A mod set to load after Tamriel Rebuilt, with Loads, Up and Down marked](images/customize-place.png)
+
 **Good to know**
 
 - Patches made by the tools always load after your mods.
@@ -151,6 +173,8 @@ Some mods hold several folders, such as `00 Core` and `01 Optional Patch`. Each 
 - If a mod has more than one part, tick the ones you want.
 - At first, only the main part is ticked. If the app can't tell which is the main part, it ticks the first one.
 - The mod's readme usually says what each part is for. Some parts can't be used together.
+
+![A mod with three parts: two are ticked, and one plugin is used as grass](images/customize-parts.png)
 
 ### Plugins
 
@@ -177,6 +201,8 @@ After a change, click **Save changes** and run **Configure**.
 3. Click **Delete for good**. This deletes the app's copy and **can't be undone**. The file or folder you added it from is not deleted.
 4. Run **Configure**.
 
+![Removing a mod, with Delete for good marked](images/customize-remove.png)
+
 ## Check that it works
 
 1. When Configure is done, read its **Check** box. It names missing files, and plugins that need something that isn't loaded.
@@ -184,6 +210,8 @@ After a change, click **Save changes** and run **Configure**.
 3. Start the game and look at what you changed.
 
 The app can't spot every problem between mods, so try the game before you play for long.
+
+![Check and play after a full check that found no problems](images/customize-play.png)
 
 ## Undo a change
 
@@ -194,6 +222,8 @@ The app can't spot every problem between mods, so try the game before you play f
 | A Configure that went wrong | On the Configure screen, find **Earlier settings** and click **Go back to this** |
 
 **Earlier settings** puts back only OpenMW's settings. It doesn't change your choices in Choose mods or My own mods. The next Configure uses those choices again.
+
+![Earlier settings on the Configure screen, with Go back to this marked](images/customize-earlier.png)
 
 To restore your saves, copy them back. They may need the same mods as before.
 
