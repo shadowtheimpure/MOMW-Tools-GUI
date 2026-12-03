@@ -16,7 +16,7 @@ Independent project, not affiliated with the Modding-OpenMW.com team. The full p
 
 ## Tested features (Windows)
 
-Everything here has been used in the real app on Windows, unless a note says otherwise.
+shadowtheimpure has tested everything here in the real app on Windows, unless a note says otherwise.
 
 ### Setting up
 
@@ -47,8 +47,8 @@ Everything here has been used in the real app on Windows, unless a note says oth
 
 - Set up OpenMW for the list with MOMW Configurator.
 - Go back to your earlier settings.
-- Leave missing files out of the load order (tested by the developer on a real list).
-- Prepare walking paths for characters (tested by the developer on a real Portable list).
+- Leave missing files out of the load order (tested only by Claude, on a real list).
+- Prepare walking paths for characters (tested only by Claude, on a real Portable list).
 - Check the list before playing, and run a full check with OpenMW-Validator.
 - Start the game from the app.
 
@@ -69,7 +69,7 @@ Everything here has been used in the real app on Windows, unless a note says oth
 
 ## Tested on Linux so far
 
-Tested on Ubuntu 24.04, running inside Windows (WSL):
+Tested only by Claude, on Ubuntu 24.04 running inside Windows (WSL):
 
 - The app builds and opens.
 - It installs the real Linux Tools Pack, and the tools it checks start.
@@ -133,6 +133,21 @@ The app never downloads the pack. The user downloads it from the official page; 
 4. makes tools executable (macOS/Linux), clears the macOS quarantine flag, and runs a quick check that the tools start.
 
 Never run the app as administrator/root: MOMW Configurator refuses to run elevated.
+
+## AI use
+
+This project is made with the help of AI. Most of its code, automated tests and documentation were written by Claude, an AI model made by Anthropic, using Claude Code.
+
+[shadowtheimpure](https://github.com/shadowtheimpure) leads the project, decides what it should do, approves the work, and tests it in the real app. Claude also runs automated tests and some tests with the real tools. The feature lists above say where a feature was tested only by Claude or not fully tested.
+
+AI can make mistakes that testing doesn't find. Copy your saved games before you use this app, and please report problems on the [issues page](https://github.com/shadowtheimpure/MOMW-Tools-GUI/issues).
+
+The app itself contains no AI features and sends nothing to an AI service.
+
+## Contributors
+
+- [shadowtheimpure](https://github.com/shadowtheimpure): project lead, design decisions and testing
+- Claude (Anthropic): code, automated tests and documentation
 
 ## Credits
 
