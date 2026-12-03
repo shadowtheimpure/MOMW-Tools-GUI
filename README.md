@@ -6,8 +6,85 @@ Independent project, not affiliated with the Modding-OpenMW.com team. The full p
 
 ## Status
 
-In development. There is no release yet. Windows is mostly tested, Linux testing has started, and macOS is untested.
+| System | State |
+|---|---|
+| Windows | A [test version](https://github.com/shadowtheimpure/MOMW-Tools-GUI/releases) is available. Most features are tested. |
+| Linux | Testing has started. There is no build to download yet. |
+| macOS | Not tested. **The author does not own any Apple hardware, so macOS builds will inevitably be delayed.** |
 
+**Copy your saved games before you change a mod list.** Updating or changing a list can make them unplayable.
+
+## Tested features (Windows)
+
+Everything here has been used in the real app on Windows, unless a note says otherwise.
+
+### Setting up
+
+- Add the MOMW Tools Pack from a downloaded file. The app checks the file first, and then checks that the tools start.
+- Sign in to Nexus Mods on its website, with a Premium or a Free account. The key is kept in Windows' password storage, never in a mod list's folder.
+- Choose a mod list, then review your choices before anything is created.
+- Use OpenMW from a folder or a zip file.
+- Continue a setup that was stopped partway.
+
+### Two kinds of mod list
+
+- **Standard** uses the OpenMW and Morrowind you already have.
+  - Have several Standard lists. The app shows which one is active, and Configure switches between them.
+- **Portable** keeps OpenMW, Morrowind, the tools, mods, settings and saves in one folder.
+  - Move the folder to another drive, or copy it to another Windows PC.
+  - Start the game without this app, using `Play.cmd`.
+
+### Installing mods
+
+- See the download and install sizes first.
+- Install a whole list with a Premium account.
+- Install with a Free account, clicking "Slow download" on each Nexus page (tested with a few files, not a whole list).
+- See how many mods are downloaded out of the total.
+- See the speed of each file, and the total speed, in MB/s.
+- Stop and continue, or close the app during a download and continue later.
+
+### Configuring and playing
+
+- Set up OpenMW for the list with MOMW Configurator.
+- Go back to your earlier settings.
+- Leave missing files out of the load order (tested by the developer on a real list).
+- Prepare walking paths for characters (tested by the developer on a real Portable list).
+- Check the list before playing, and run a full check with OpenMW-Validator.
+- Start the game from the app.
+
+### Changing a list
+
+- Turn mods off and on again.
+- Add your own mods, several at once, from `.zip`, `.7z` and `.rar` files.
+- Choose where your own mods load, and remove them again.
+- Check for list updates.
+
+### Managing lists and the app
+
+- See all your lists in one place, each with its next step.
+- Remove a list from the app without deleting its files.
+- Delete downloaded files to free space.
+- Choose a default folder for new lists, and check for updates when the app opens.
+- Read the built-in help without the internet.
+
+## Tested on Linux so far
+
+Tested on Ubuntu 24.04, running inside Windows (WSL):
+
+- The app builds and opens.
+- It installs the real Linux Tools Pack, and the tools it checks start.
+- It opens the official OpenMW file for Linux.
+- It saves a (fake) Nexus key in GNOME Keyring. Other keyrings that support Secret Service should work, but haven't been tested.
+
+Linux doesn't support Free Nexus accounts or the Flatpak version of OpenMW yet. The first Linux version won't offer Portable lists.
+
+## Not tested yet
+
+- Updating a list to a newer version, including with mods turned off or your own mods added
+- Installing a whole list with a Free account
+- `.rar` mods split into several files
+- Installing, configuring and playing on Linux
+- Everything on macOS
 ## Building
 
 Prerequisites: [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS (Rust stable, Node.js 20+; WebView2 on Windows; `libwebkit2gtk-4.1-dev` and friends on Linux).
