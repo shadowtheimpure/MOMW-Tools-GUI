@@ -103,20 +103,20 @@ Tested only by Claude:
 
 ## Updating this app
 
-shadowtheimpure tested this in the real app on Windows:
+shadowtheimpure tested these in the real app on Windows and Linux:
 
 - Update from 0.10.2 to 0.10.3.
+- Choose not to be reminded about a version again.
 
 Tested only by Claude:
 
 - Find the newest version on GitHub and download it, on Windows and Linux (real releases, into a test folder).
 - Replace the app only if the download is right, and leave it alone if it is damaged, changed or stopped.
 - Replace a program that is running, on Windows.
-- The update window and its choices, with pretend data.
+- The update window's other choices, with pretend data.
 
 ## Not tested yet
 
-- Updating this app from inside the real app on Linux
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files
