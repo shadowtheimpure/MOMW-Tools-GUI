@@ -1,0 +1,79 @@
+# Config file to adjust settings for groundcoverify.
+# Options with non-empty defaults are commented out
+
+## Output files
+# output_directory = "."
+# groundcover_output = "groundcover.omwaddon"
+# deleted_output = "deleted_groundcover.omwaddon"
+
+grass_ids = [
+    "grass",
+    "kelp",
+    "lilypad",
+    "fern",
+# Note that spartium and thirrlily are activators, not statics
+    "thirrlily",
+    "spartium",
+    "in_cave_plant",
+    "reedgroup",
+    "t_mw_floratv_treezifa",
+    "t_mw_florash_bush",
+    "t_mw_floraow_varga",
+    "t_cyr_floragc_shrub",
+    "t_cyr_floragc_bush_02",
+    "t_glb_flora_cattails",
+    "t_cyr_florastr_shrub",
+    "flora_bm_shrub"
+]
+object_types = ["Static"]
+# Optional
+exclude = [
+    # Probably typos, but get caught by the 'fern' pattern
+    "refernce", "infernace",
+    # Not grass, but may contain grass in the case of AB_Furn_ImpPlanterGrass
+    "planter",
+    # Generally refers to furniture, not groundcover
+    "_furn_",
+    # Contains kelp, but is a skeleton.
+    "_skelp",
+    # Also a skeleton.
+    "t_glb_var_skeleton",
+    # This is a rock terrace that is grassy
+    "cliffgrass",
+    # This is terrain, not grass
+    "terr",
+    # Grassplanes from Tamriel Data
+    "grassplane",
+    # Grass plane from Adanumuran Reclaimed
+    "flora_s_m_10_grass",
+    # Combined rock and fern static from Mamaea Awakened
+    "cave_mud_rocks_fern",
+    # Combined rock and fern static from OAAB Data
+    "ab_in_cavemold",
+    # Grassy rock from Immersive Mournhold
+    "rp_mh_rock",
+    # This is a cave entrance
+    "ex_cave_grass00",
+    # Not groundcover (from Abandoned Flat)
+    "secret_fern",
+    # Scripted grass static from Quests for Clans and Vampire Legends
+    "flora_grass_entrance"
+]
+
+# Can be used to override the default openmw config path
+# You can also set this using a command line argument,
+# which takes precedence over this setting
+# openmw_config = ...
+
+# Default plugin exclusions. Names are case insensitive.
+# An explicit list replaces these defaults; [] clears them. --ignore adds names.
+# GOCoverify's configured output plugins are always skipped independently.
+ignored_plugins = [
+    "delta-merged.omwaddon",
+    "groundcover.omwaddon",
+    "deleted_groundcover.omwaddon",
+    "S3LightFixes.omwaddon",
+    "OMWLLFMod.omwaddon",
+    "merged.omwaddon",
+    "Merged Objects.esp",
+]

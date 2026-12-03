@@ -1,0 +1,298 @@
+<script lang="ts">
+  // Add the user's own mods to one list, and choose where they load.
+  import { onMount } from "svelte";
+  import { open } from "@tauri-apps/plugin-dialog";
+  import { api, errorText, type ListedInstance, type ModChoice, type OwnMod } from "../api";
+
+  let { id, close }: { id: string; close: () => void } = $props();
+
+  let list = $state<ListedInstance | null>(null);
+  let mods = $state<OwnMod[]>([]);
+  let saved = $state("");
+  let listMods = $state<ModChoice[]>([]);
+  let agreed = $state(false);
+  let loading = $state(true);
+  let working = $state("");
+  let error = $state("");
+  let done = $state("");
+  let problems = $state<{ name: string; why: string }[]>([]);
+  let removing = $state("");
+
+  let changed = $derived(!loading && JSON.stringify(mods) !== saved);
+  let ready = $derived((!list?.installedVersion || agreed) && !working);
+  let categories = $derived([...new Set(listMods.map((m) => m.category))]);
+
+  const words = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2");
+  const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
+  const isArchive = (f: string) => /\.(bsa|ba2)$/i.test(f);
+  const isScript = (f: string) => /\.omwscripts$/i.test(f);
+  let next = $derived(list?.next === "install" ? "Next: run Install, then Configure." : "Next: run Configure.");
+
+  async function refresh() {
+    list = (await api.listInstances()).find((i) => i.id === id) ?? null;
+    mods = await api.getOwn(id);
+    saved = JSON.stringify(mods);
+  }
+
+  onMount(async () => {
+    try {
+      await refresh();
+      listMods = await api.getMods(id);
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      loading = false;
+    }
+  });
+
+  async function add(folders: boolean) {
+    error = done = "";
+    problems = [];
+    try {
+      const picked = await open({
+        multiple: true,
+        directory: folders,
+        title: folders ? "Select one or more mod folders" : "Select one or more mod files",
+        filters: folders ? undefined : [{ name: "Mods", extensions: ["zip", "7z", "rar", "gz", "tgz"] }],
+      });
+      const all = picked === null ? [] : Array.isArray(picked) ? picked : [picked];
+      let added = 0;
+      for (const [i, path] of all.entries()) {
+        working = `Adding ${i + 1} of ${all.length}: ${fileName(path)}`;
+        // One bad file doesn't stop the others.
+        try {
+          await api.addOwn(id, path, agreed);
+          added++;
+        } catch (e) {
+          problems.push({ name: fileName(path), why: errorText(e) });
+        }
+      }
+      if (all.length) await refresh();
+      if (added) done = `${added === 1 ? "1 mod" : `${added} mods`} added. ${next}`;
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      working = "";
+    }
+  }
+
+  async function save() {
+    error = done = "";
+    working = "Saving…";
+    try {
+      await api.saveOwn(id, $state.snapshot(mods) as OwnMod[], agreed);
+      await refresh();
+      done = `Saved. ${next}`;
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      working = "";
+    }
+  }
+
+  async function remove(m: OwnMod) {
+    error = done = "";
+    working = "Deleting…";
+    try {
+      await api.removeOwn(id, m.id, agreed);
+      await refresh();
+      done = `${m.name} was removed. ${next}`;
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      working = "";
+      removing = "";
+    }
+  }
+
+  function move(i: number, by: number) {
+    const [m] = mods.splice(i, 1);
+    mods.splice(i + by, 0, m);
+  }
+</script>
+
+<section class="page">
+  <header>
+    <button onclick={close}>Back to My mod lists</button>
+    <h1>My own mods{list ? `: ${list.name}` : ""}</h1>
+    <p class="muted">Add mods that aren't part of the list. The app makes its own copy, so your files stay as they are.
+      It opens .zip, .7z and .rar files.</p>
+  </header>
+
+  {#if error}<div class="msg err">{error}</div>{/if}
+  {#if done}<div class="msg ok">{done}</div>{/if}
+  {#if working}<div class="msg">{working}</div>{/if}
+  {#if problems.length}
+    <div class="msg err flow">
+      <strong>These weren't added:</strong>
+      <ul>
+        {#each problems as p}<li><strong>{p.name}:</strong> {p.why}</li>{/each}
+      </ul>
+    </div>
+  {/if}
+
+  {#if loading}
+    <p class="muted">Loading…</p>
+  {:else}
+    <div class="msg warn flow">
+      <ul>
+        <li>
+          <strong>Saved games:</strong> adding, moving or removing mods could make your saved games unplayable. Copy your
+          saves first.
+        </li>
+        <li>
+          <strong>Other mods:</strong> your mods may not work with the list. Configure warns you about missing plugins, but
+          the app can't spot every problem.
+        </li>
+      </ul>
+      {#if list?.installedVersion}
+        <label class="tick">
+          <input type="checkbox" bind:checked={agreed} />
+          <span>I understand that my saved games may stop working.</span>
+        </label>
+      {/if}
+      <div class="row">
+        <button class="primary" disabled={!ready || changed} onclick={() => add(false)}>Add mod files…</button>
+        <button disabled={!ready || changed} onclick={() => add(true)}>Add folders…</button>
+        <button class="primary" disabled={!ready || !changed} onclick={save}>Save changes</button>
+        {#if changed}
+          <button disabled={!!working} onclick={() => (mods = JSON.parse(saved))}>Undo changes</button>
+        {/if}
+      </div>
+    </div>
+
+    {#each mods as m, i (m.id)}
+      <div class="card">
+        <div class="top">
+          <label class="tick">
+            <input type="checkbox" bind:checked={m.on} />
+            <strong class:muted={!m.on}>{m.name}</strong>
+          </label>
+          <span class="row">
+            <button disabled={i === 0} onclick={() => move(i, -1)} aria-label="Move {m.name} up">Up</button>
+            <button disabled={i === mods.length - 1} onclick={() => move(i, 1)} aria-label="Move {m.name} down">Down</button>
+            <button disabled={!ready || changed} onclick={() => (removing = m.id)}>Remove…</button>
+          </span>
+        </div>
+
+        {#if removing === m.id}
+          <div class="msg warn flow">
+            <p><strong>Delete the app's copy of {m.name}? This can't be undone.</strong></p>
+            <p>The file or folder you added it from is not deleted.</p>
+            <div class="row">
+              <button class="danger" disabled={!ready} onclick={() => remove(m)}>Delete for good</button>
+              <button disabled={!!working} onclick={() => (removing = "")}>Cancel</button>
+            </div>
+          </div>
+        {/if}
+
+        {#if m.on}
+          <div class="line">
+            <span>Loads</span>
+            <select
+              aria-label="Where {m.name} loads"
+              bind:value={m.place.at}
+              onchange={() => {
+                if (m.place.at === "end") m.place.key = "";
+                else m.place.key ||= listMods[0]?.key ?? "";
+              }}
+            >
+              <option value="end">after the whole list</option>
+              <option value="before" disabled={!listMods.length}>before</option>
+              <option value="after" disabled={!listMods.length}>after</option>
+            </select>
+            {#if m.place.at !== "end"}
+              <select class="wide" aria-label="Mod to place {m.name} next to" bind:value={m.place.key}>
+                {#if !listMods.some((l) => l.key === m.place.key)}
+                  <option value={m.place.key}>{m.place.key} (not on the list now)</option>
+                {/if}
+                {#each categories as c (c)}
+                  <optgroup label={words(c)}>
+                    {#each listMods.filter((l) => l.category === c) as l (l.key)}
+                      <option value={l.key}>{l.name}{l.off ? " (off)" : ""}</option>
+                    {/each}
+                  </optgroup>
+                {/each}
+              </select>
+            {/if}
+          </div>
+
+          {#if m.folders.length > 1}
+            <p class="muted small">This mod has several parts. Tick the ones you want. Its readme may say which.</p>
+          {/if}
+          {#each m.folders as f (f.path)}
+            <div class="part">
+              {#if m.folders.length > 1}
+                <label class="tick">
+                  <input type="checkbox" bind:checked={f.on} />
+                  <span>{f.path || "Main files"}</span>
+                </label>
+              {/if}
+              {#if f.on || m.folders.length === 1}
+                {#each f.plugins as p (p.file)}
+                  <div class="line">
+                    <select aria-label="Use {p.file}" bind:value={p.use}>
+                      <option value="on">Use</option>
+                      {#if !isArchive(p.file) && !isScript(p.file)}<option value="grass">Use as grass</option>{/if}
+                      <option value="off">Don't use</option>
+                    </select>
+                    <span class:muted={p.use === "off"}>{p.file}</span>
+                  </div>
+                {/each}
+              {/if}
+            </div>
+          {/each}
+        {/if}
+      </div>
+    {:else}
+      <p class="muted">You haven't added any mods to this list.</p>
+    {/each}
+    {#if mods.length > 1}
+      <p class="muted small">
+        If two mods load in the same place, the lower one wins. Use Up and Down to change that.
+      </p>
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .page {
+    max-width: 820px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .flow {
+    white-space: normal;
+  }
+  .top,
+  .line,
+  .tick {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .top {
+    justify-content: space-between;
+  }
+  .line {
+    margin: 6px 0;
+  }
+  .tick {
+    margin: 6px 0;
+  }
+  .wide {
+    min-width: 0;
+    max-width: 420px;
+  }
+  .part {
+    margin-left: 4px;
+  }
+  ul {
+    margin: 4px 0;
+    padding-left: 20px;
+  }
+  .small {
+    font-size: 12px;
+  }
+</style>

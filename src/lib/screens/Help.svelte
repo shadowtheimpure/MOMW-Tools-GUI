@@ -1,0 +1,270 @@
+<script lang="ts">
+  // Help that works offline. Button names here must match the other screens.
+  let { portable }: { portable: boolean } = $props();
+
+  const topics = [
+    { id: "start", label: "Getting started" },
+    { id: "type", label: "Standard or Portable" },
+    { id: "nexus", label: "Nexus accounts" },
+    { id: "change", label: "Changing a list" },
+    { id: "saves", label: "Saved games" },
+    { id: "fix", label: "Fixing problems" },
+  ];
+  let topic = $state("start");
+</script>
+
+<section class="page">
+  <header>
+    <h1>Help</h1>
+    <p class="muted">Choose a topic. This works without the internet.</p>
+  </header>
+
+  <div class="topics">
+    {#each topics as t (t.id)}
+      <button class:on={topic === t.id} aria-pressed={topic === t.id} onclick={() => (topic = t.id)}>{t.label}</button>
+    {/each}
+  </div>
+
+  {#if topic === "start"}
+    <div class="card">
+      <h2>Getting started</h2>
+      <p>You need your own copy of Morrowind. Follow the numbered steps in the menu.</p>
+      <ol>
+        <li><strong>Tools Pack:</strong> click Open download page and save the file. Then select it and click Install Tools Pack.</li>
+        <li><strong>Nexus account:</strong> sign in. Most mods come from Nexus Mods.</li>
+        <li><strong>Choose a mod list:</strong> pick a list, a type, a name and a place for it.</li>
+        <li><strong>Locations:</strong> show the app where Morrowind and OpenMW are. OpenMW can be a folder or a zip file.</li>
+        <li><strong>Review and create:</strong> check your choices, then click Create. No mods are downloaded yet.</li>
+        <li><strong>Install:</strong> click Get details to see the sizes, then Install or continue. A big list can take hours.</li>
+        <li><strong>Configure:</strong> sets up OpenMW to use the mods.</li>
+        <li><strong>Check and play:</strong> checks the files, then starts the game.</li>
+      </ol>
+      <p>You can stop at any step. My mod lists shows what is left to do.</p>
+    </div>
+  {:else if topic === "type"}
+    {#if portable}
+      <div class="card">
+        <h2>Standard or Portable</h2>
+        <table>
+          <thead><tr><th></th><th>Standard</th><th>Portable</th></tr></thead>
+          <tbody>
+            <tr><th>OpenMW and Morrowind</th><td>Uses the ones on this computer</td><td>Copies them into one folder</td></tr>
+            <tr><th>Mods</th><td>In the list's folder</td><td>In the same folder</td></tr>
+            <tr><th>Settings and saves</th><td>OpenMW's normal ones, shared by all Standard lists</td><td>Its own, in the same folder</td></tr>
+            <tr><th>Can be moved</th><td>No</td><td>Yes</td></tr>
+            <tr><th>Space needed</th><td>Less</td><td>More</td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li><strong>Pick Portable</strong> to keep a list separate or take it with you.</li>
+          <li><strong>Pick Standard</strong> to save space and use the OpenMW you already have.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Moving a Portable folder</h2>
+        <ol>
+          <li>Close the game and this app.</li>
+          <li>Move or copy the whole folder.</li>
+          <li>Open the app. On My mod lists, click Find the folder… if you see it, or else Open a portable folder… at the bottom.</li>
+        </ol>
+        <p>To play without this app, open Play.cmd in the folder. On another computer, sign in to Nexus again before you install mods.</p>
+      </div>
+    {:else}
+      <div class="card">
+        <h2>Standard or Portable</h2>
+        <p>On this system you can only make Standard lists. They use the OpenMW and Morrowind already on this computer.</p>
+      </div>
+    {/if}
+    <div class="card">
+      <h2>Several Standard lists</h2>
+      <p>They share OpenMW's settings, so only one is Active. To switch, run Configure for the list you want to play.</p>
+    </div>
+  {:else if topic === "nexus"}
+    <div class="card">
+      <h2>Free or Premium</h2>
+      <ul>
+        <li><strong>Premium:</strong> mods download by themselves.</li>
+        <li>
+          <strong>Free:</strong> Nexus pages open in your browser one at a time. Click Slow download on each. This works
+          on Windows only.
+        </li>
+      </ul>
+      <p>With a Free account, this app opens Nexus download links during the install. Your own setting is put back when it ends.</p>
+    </div>
+    <div class="card">
+      <h2>Signing in</h2>
+      <ol>
+        <li>Click Sign in with Nexus. Your browser opens.</li>
+        <li>Approve “umo”. It is the tool that downloads the mods.</li>
+        <li>Come back to this app.</li>
+      </ol>
+      <p>If that fails, open “That didn't work? Use a key instead”.</p>
+      <p>
+        The app never sees your password. Your Nexus key is kept in your computer's password storage, not in a list's
+        folder.
+      </p>
+    </div>
+  {:else if topic === "change"}
+    <div class="card">
+      <div class="msg warn flow"><strong>Any change can make your saved games unplayable.</strong> Copy them first. See Saved games.</div>
+      <p>All of this is on My mod lists.</p>
+      <table>
+        <thead><tr><th>You want to</th><th>Click</th><th>Then run</th></tr></thead>
+        <tbody>
+          <tr><td>Turn mods off</td><td>Choose mods…</td><td>Configure</td></tr>
+          <tr><td>Turn mods back on</td><td>Choose mods…</td><td>Install, then Configure</td></tr>
+          <tr><td>Add your own mods</td><td>My own mods…</td><td>Configure</td></tr>
+          <tr><td>Update the list</td><td>Check for updates, then Update…</td><td>Get details, Install, then Configure</td></tr>
+        </tbody>
+      </table>
+      <p>An update leaves your turned-off mods off and keeps your own mods. The app can't go back to the older mods.</p>
+    </div>
+    <div class="card">
+      <h2>Your own mods</h2>
+      <ul>
+        <li>Add mod files… and Add folders… can take several at once. They open .zip, .7z, .rar and .tar.gz files.</li>
+        <li>Choose where each mod loads. If two load in the same place, the lower one wins.</li>
+        <li>If a mod has several parts, tick the ones you want. Its readme may help.</li>
+        <li>Click Save changes when you are done.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Freeing space</h2>
+      <p>
+        Storage… deletes downloaded files. Later changes may have to download them again. Remove… only takes a list out
+        of the app. It deletes no files.
+      </p>
+    </div>
+  {:else if topic === "saves"}
+    <div class="card">
+      <h2>What can break them</h2>
+      <p>Saved games depend on the mods they were made with. These can make them unplayable:</p>
+      <ul>
+        <li>Updating the list</li>
+        <li>Turning mods on or off</li>
+        <li>Adding, moving or removing your own mods</li>
+      </ul>
+      <p>It is safest to finish your game before you change a list.</p>
+    </div>
+    <div class="card">
+      <h2>Copying them</h2>
+      <ol>
+        <li>Close the game.</li>
+        {#if portable}
+          <li><strong>Portable:</strong> click Show folder on My mod lists, then open <span class="mono">userdata</span>.</li>
+        {/if}
+        <li>
+          <strong>Standard:</strong> open OpenMW's normal user folder. On Windows it is usually
+          <span class="mono">Documents\My Games\OpenMW</span>.
+        </li>
+        <li>Copy the <span class="mono">saves</span> folder to another place.</li>
+      </ol>
+      <p>If mods are already installed, Show my saves on the Install screen also opens the saves folder.</p>
+      <p>To restore your saves, copy them back. They may still need the same mods as before.</p>
+    </div>
+  {:else}
+    <p class="muted">Click the problem you have.</p>
+    <details class="card">
+      <summary>The tools refuse to run with administrator rights</summary>
+      <p>Close the app and start it normally, not with “Run as administrator”.</p>
+    </details>
+    <details class="card">
+      <summary>Some mods failed to install</summary>
+      <p>Click Install again (retries failed mods). Nexus may be busy, so wait a while if it fails again.</p>
+      <p>If one mod keeps failing, you can turn it off with Choose mods…. Other mods may need it.</p>
+    </details>
+    <details class="card">
+      <summary>The install was stopped or the computer turned off</summary>
+      <p>Open My mod lists and continue. On the Install screen, click Install or continue.</p>
+    </details>
+    <details class="card">
+      <summary>A setup wasn't finished</summary>
+      <p>My mod lists shows it. Continue it there. Files that are complete are kept.</p>
+    </details>
+    <details class="card">
+      <summary>Nothing happens after I click Slow download</summary>
+      <p>Allow your browser to open the link with MOMW Tools GUI. Then click Open the page again on the Install screen and retry.</p>
+    </details>
+    <details class="card">
+      <summary>Folders or files are missing</summary>
+      <p>Run Install again, then Configure. If files are still missing, use Leave out missing files on the Configure screen.</p>
+    </details>
+    <details class="card">
+      <summary>A plugin needs one that isn't loaded, or that loads too late</summary>
+      <p>
+        Find the mod with the needed plugin. Turn it on or add it, or move it earlier if it is your own mod. You can
+        also turn off the mod that needs it. Use Choose mods… or My own mods…, then run Configure.
+      </p>
+    </details>
+    <details class="card">
+      <summary>Configure made things worse</summary>
+      <p>On the Configure screen, find Earlier settings and click Go back to this.</p>
+    </details>
+    <details class="card">
+      <summary>OpenMW is set up for another list</summary>
+      <p>Standard lists share OpenMW's settings. Run Configure for the list you want to play.</p>
+    </details>
+    {#if portable}
+      <details class="card">
+        <summary>A Portable folder can't be found</summary>
+        <p>If you moved it, click Find the folder… on My mod lists.</p>
+      </details>
+    {/if}
+    <details class="card">
+      <summary>The game doesn't start or closes by itself</summary>
+      <ol>
+        <li>On Check and play, click Check again.</li>
+        <li>Click Run the full check. You can ignore anything marked harmless.</li>
+        <li>Run Configure again.</li>
+        <li>Look at the end of the game's log with Show the game's log.</li>
+      </ol>
+    </details>
+  {/if}
+</section>
+
+<style>
+  .page {
+    max-width: 820px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .topics .on {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .flow {
+    white-space: normal;
+  }
+  ol,
+  ul {
+    margin: 8px 0;
+    padding-left: 22px;
+  }
+  li {
+    margin: 6px 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0;
+  }
+  th,
+  td {
+    text-align: left;
+    vertical-align: top;
+    padding: 7px 10px 7px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  thead th {
+    color: var(--muted);
+  }
+  summary {
+    cursor: pointer;
+  }
+</style>

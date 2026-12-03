@@ -1,0 +1,419 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { open } from "@tauri-apps/plugin-dialog";
+  import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
+  import {
+    api,
+    errorText,
+    formatBytes,
+    type EngineInfo,
+    type EngineImportProgress,
+    type FoundGames,
+    type Locations,
+    type OpenmwDownload,
+  } from "../api";
+
+  import { setup, target } from "../setup.svelte";
+
+  let locations = $state<Locations | null>(null);
+  let { next }: { next: () => void } = $props();
+
+  // For a portable mod list, a zip is extracted when its folder is created.
+  let intoPortable = $derived(setup.mode === "portable" && !!setup.list && !!target());
+  let openmwReady = $derived(intoPortable && setup.download ? true : !!locations?.engine);
+
+  let found = $state<FoundGames | null>(null);
+  let download = $state<OpenmwDownload | null>(null);
+  let searching = $state(true);
+  let loadError = $state("");
+  let morrowindError = $state("");
+  let engineError = $state("");
+
+  // A folder being added, waiting for the user to confirm.
+  let picked = $state<EngineInfo | null>(null);
+  let program = $state("");
+  let name = $state("");
+
+  let checkingZip = $state(false);
+  let importing = $state(false);
+  let progress = $state<EngineImportProgress | null>(null);
+  let pct = $derived(progress?.totalBytes ? Math.min(100, (progress.doneBytes / progress.totalBytes) * 100) : 0);
+
+  // Don't offer what is already saved.
+  let newMorrowinds = $derived((found?.morrowind ?? []).filter((m) => m.dir !== locations?.morrowind?.dir));
+  let newEngines = $derived(
+    (found?.engines ?? []).filter((e) => !locations?.engines.some((s) => s.dir === e.dir)),
+  );
+
+  async function search() {
+    searching = true;
+    try {
+      found = await api.findGames();
+    } catch (e) {
+      loadError = errorText(e);
+    } finally {
+      searching = false;
+    }
+  }
+
+  onMount(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    (async () => {
+      const unlisten = await api.onEngineImportProgress((p) => (progress = p));
+      if (gone) unlisten();
+      else stop = unlisten;
+      try {
+        locations = await api.getLocations();
+        download = await api.getOpenmwDownload();
+      } catch (e) {
+        loadError = errorText(e);
+      }
+      await search();
+    })();
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  });
+
+  async function pickFolder(title: string) {
+    const p = await open({ directory: true, multiple: false, title });
+    return typeof p === "string" ? p : null;
+  }
+
+  async function useMorrowind(path: string | null) {
+    if (!path) return;
+    morrowindError = "";
+    try {
+      locations = await api.setMorrowind(path);
+    } catch (e) {
+      morrowindError = errorText(e);
+    }
+  }
+
+  async function checkEngine(path: string | null) {
+    if (!path) return;
+    engineError = "";
+    picked = null;
+    try {
+      const info = await api.inspectEngine(path);
+      program = info.programs[0];
+      name = info.name;
+      picked = info;
+    } catch (e) {
+      engineError = errorText(e);
+    }
+  }
+
+  async function addPicked() {
+    if (!picked) return;
+    engineError = "";
+    try {
+      locations = await api.addEngine(picked.dir, program, name);
+      setup.download = null;
+      picked = null;
+    } catch (e) {
+      engineError = errorText(e);
+    }
+  }
+
+  async function pickArchive() {
+    const defaultPath = (await api.getDownloadsDir()) ?? undefined;
+    const p = await open({
+      multiple: false,
+      directory: false,
+      defaultPath,
+      title: "Select the OpenMW file you downloaded",
+      filters: [
+        { name: "OpenMW download", extensions: ["zip", "gz", "tgz"] },
+        { name: "All files", extensions: ["*"] },
+      ],
+    });
+    if (typeof p !== "string") return;
+    engineError = "";
+    picked = null;
+    progress = null;
+    if (intoPortable) {
+      checkingZip = true;
+      try {
+        const d = await api.inspectEngineDownload(p);
+        setup.program = d.programs[0];
+        setup.download = d;
+      } catch (e) {
+        engineError = errorText(e);
+      } finally {
+        checkingZip = false;
+      }
+      return;
+    }
+    importing = true;
+    try {
+      locations = await api.importEngine(p);
+    } catch (e) {
+      engineError = errorText(e);
+    } finally {
+      importing = false;
+      progress = null;
+    }
+  }
+
+  async function change(action: Promise<Locations>) {
+    engineError = "";
+    try {
+      locations = await action;
+    } catch (e) {
+      engineError = errorText(e);
+    }
+  }
+</script>
+
+<section class="page">
+  <header>
+    <h1>Locations</h1>
+    <p class="muted">Tell the app where Morrowind and OpenMW are. Your existing folders are not changed.</p>
+  </header>
+
+  {#if loadError}<div class="msg err">{loadError}</div>{/if}
+
+  <div class="card">
+    <h2>Morrowind</h2>
+    {#if locations?.morrowind}
+      {@const m = locations.morrowind}
+      <div class="item">
+        <span class="mono path">{m.dir}</span>
+        <span class="badge ok">In use</span>
+      </div>
+      {#each m.warnings as w}<div class="msg warn">{w}</div>{/each}
+    {:else}
+      <p class="muted">Not chosen yet.</p>
+    {/if}
+    {#each newMorrowinds as m}
+      <div class="item">
+        <span class="mono path">{m.dir}</span>
+        <button onclick={() => useMorrowind(m.dir)}>Use this one</button>
+      </div>
+    {/each}
+    {#if morrowindError}<div class="msg err">{morrowindError}</div>{/if}
+    <div class="row actions">
+      <button onclick={async () => useMorrowind(await pickFolder("Select your Morrowind folder"))}>
+        Select folder…
+      </button>
+      {#if searching}<span class="muted">Searching this computer…</span>{/if}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>OpenMW</h2>
+    <p class="muted">You can use official OpenMW or a fork (a modified version made by someone else).</p>
+
+    {#if intoPortable && setup.download}
+      <div class="confirm">
+        <div class="row spread">
+          <strong>{setup.download.fileName}</strong>
+          <span class="badge ok">In use</span>
+        </div>
+        <div>
+          Will be extracted straight into <span class="mono path">{target()}</span> when you create it
+          ({formatBytes(setup.download.totalBytes)}).
+        </div>
+        {#if setup.download.programs.length > 1}
+          <label>
+            Game program
+            <select bind:value={setup.program}>
+              {#each setup.download.programs as p}<option value={p}>{p}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        <div><button onclick={() => (setup.download = null)}>Use a saved OpenMW instead</button></div>
+      </div>
+    {:else if intoPortable}
+      <p>Select a zip file to extract it straight into your portable folder, or choose a folder to copy from.</p>
+    {/if}
+    {#if checkingZip}<p class="muted">Checking the file…</p>{/if}
+
+    {#each locations?.engines ?? [] as e (e.id)}
+      <div class="item">
+        <div class="grow">
+          <strong>{e.name}</strong>
+          <span class="muted small">{e.version ?? "Unknown version"} · {e.program}</span>
+          <div class="mono path muted">{e.dir}</div>
+        </div>
+        {#if locations?.engine === e.id && !(intoPortable && setup.download)}
+          <span class="badge ok">In use</span>
+        {:else}
+          <button onclick={() => {
+            setup.download = null;
+            void change(api.useEngine(e.id));
+          }} disabled={importing}>Use this one</button>
+        {/if}
+        <button onclick={() => revealItemInDir(e.dir).catch((x) => (engineError = errorText(x)))}>
+          Show folder
+        </button>
+        <button
+          class="danger"
+          title="Takes it off this list. Files are kept."
+          onclick={() => change(api.forgetEngine(e.id))}
+          disabled={importing}
+        >
+          Remove from list
+        </button>
+      </div>
+      {#each e.warnings as w}<div class="msg warn">{w}</div>{/each}
+    {:else}
+      <p class="muted">Not chosen yet.</p>
+    {/each}
+
+    {#each newEngines as e}
+      <div class="item">
+        <div class="grow">
+          Found {e.name} <span class="muted small">{e.version ?? "Unknown version"}</span>
+          <div class="mono path muted">{e.dir}</div>
+        </div>
+        <button onclick={() => checkEngine(e.dir)} disabled={importing}>Choose</button>
+      </div>
+    {/each}
+
+    {#if picked}
+      <div class="confirm">
+        <h3>Add this copy of OpenMW?</h3>
+        <div class="mono path">{picked.dir}</div>
+        <label>Name <input bind:value={name} maxlength="60" /></label>
+        {#if picked.programs.length > 1}
+          <label>
+            Game program
+            <select bind:value={program}>
+              {#each picked.programs as p}<option value={p}>{p}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        {#each picked.warnings as w}<div class="msg warn">{w}</div>{/each}
+        <div class="row actions">
+          <button class="primary" onclick={addPicked}>Add and use</button>
+          <button onclick={() => (picked = null)}>Cancel</button>
+        </div>
+      </div>
+    {/if}
+
+    {#if importing}
+      <div class="confirm">
+        <div class="progress"><div style="width: {pct}%"></div></div>
+        <div class="row spread">
+          <span class="muted small">
+            {progress
+              ? `Extracting ${formatBytes(progress.doneBytes)} of ${formatBytes(progress.totalBytes)}`
+              : "Checking the file…"}
+          </span>
+          <button onclick={() => api.cancelEngineImport()}>Cancel</button>
+        </div>
+      </div>
+    {/if}
+    {#if engineError}<div class="msg err">{engineError}</div>{/if}
+
+    <div class="row actions">
+      <button
+        class="primary"
+        disabled={importing}
+        onclick={async () => checkEngine(await pickFolder("Select your OpenMW folder"))}
+      >
+        Select folder…
+      </button>
+      <button disabled={importing || checkingZip} onclick={pickArchive}>Select zip file…</button>
+    </div>
+    <p class="muted small">
+      Select a folder if OpenMW is already installed. Select a .zip or .tar.gz file and the app will extract it
+      {intoPortable ? "into your portable folder" : "for you"}.
+      Only use files from people you trust.
+    </p>
+  </div>
+
+  {#if download}
+    <div class="card">
+      <h2>Don't have OpenMW?</h2>
+      <ol>
+        {#each download.steps as s}<li>{s}</li>{/each}
+      </ol>
+      <div class="row">
+        <button onclick={() => openUrl(download!.page).catch((x) => (loadError = errorText(x)))}>
+          Open download page
+        </button>
+        <span class="muted small">{download.page}</span>
+      </div>
+      <p class="muted small fork">Forks have their own download pages. Use the same buttons above to add one.</p>
+    </div>
+  {/if}
+
+  {#if setup.list && target()}
+    <div>
+      <button class="primary" disabled={!locations?.morrowind || !openmwReady || importing} onclick={next}>
+        Next: Review
+      </button>
+    </div>
+  {/if}
+</section>
+
+<style>
+  .page {
+    max-width: 820px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .item {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+  }
+  .grow {
+    flex: 1;
+    min-width: 220px;
+  }
+  .path {
+    overflow-wrap: anywhere;
+  }
+  .small {
+    font-size: 12px;
+  }
+  .actions {
+    margin: 12px 0 8px;
+  }
+  .spread {
+    justify-content: space-between;
+  }
+  .confirm {
+    background: var(--panel-2);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 10px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  label {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  input,
+  select {
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 5px 8px;
+    flex: 1;
+    min-width: 0;
+  }
+  ol {
+    margin: 0 0 12px;
+    padding-left: 22px;
+  }
+  .fork {
+    margin: 10px 0 0;
+  }
+</style>
