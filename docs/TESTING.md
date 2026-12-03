@@ -103,6 +103,10 @@ Tested only by Claude:
 
 ## Updating this app
 
+shadowtheimpure tested this in the real app on Windows:
+
+- Update from 0.10.2 to 0.10.3.
+
 Tested only by Claude:
 
 - Find the newest version on GitHub and download it, on Windows and Linux (real releases, into a test folder).
@@ -112,7 +116,7 @@ Tested only by Claude:
 
 ## Not tested yet
 
-- Updating this app from inside the real app, and its restart
+- Updating this app from inside the real app on Linux
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files
