@@ -84,6 +84,15 @@ And on Kubuntu 24.04 (KDE) in VirtualBox, with the AppImage and a Premium accoun
 - Start the game.
 - Install with a Free account, clicking "Slow download" on each Nexus page, with stop and continue (tested with a few files, not a whole list).
 
+And on Fedora 45 (KDE) in VirtualBox, with the AppImage:
+
+- Add the Tools Pack.
+- Sign in to Nexus, and stay signed in after closing the app or restarting.
+- Install mods, with stop and continue partway.
+- Configure the list and start the game.
+
+Dolphin, the file manager, showed a general icon for the AppImage there. The app itself showed its own icon.
+
 Tested only by Claude:
 
 - The (fake) Nexus key is saved in GNOME Keyring, also when no wallet exists yet. The app starts KWallet itself and uses it directly. Versions 5 and 6 were tested with a pretend KWallet. KeePassXC and other keyrings that support Secret Service should work, but haven't been tested.
@@ -94,5 +103,5 @@ Tested only by Claude:
 - Updating a list to a newer version, including with mods turned off or your own mods added
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files
-- Other Linux distros and desktops
+- Linux distros and desktops not listed above
 - Everything on macOS
