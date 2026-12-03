@@ -1,0 +1,90 @@
+# Testing
+
+What has been tested, how, and what hasn't. See the [README](../README.md) for what the app does.
+
+## Windows
+
+shadowtheimpure has tested everything here in the real app on Windows, unless a note says otherwise.
+
+### Setting up
+
+- Add the MOMW Tools Pack from a downloaded file. The app checks the file first, and then checks that the tools start.
+- Sign in to Nexus Mods on its website, with a Premium or a Free account. The key is kept in Windows' password storage, never in a mod list's folder.
+- Choose a mod list, then review your choices before anything is created.
+- Use OpenMW from a folder or a zip file.
+- Continue a setup that was stopped partway.
+
+### Two kinds of mod list
+
+- **Standard** uses the OpenMW and Morrowind you already have.
+  - Have several Standard lists. The app shows which one is active, and Configure switches between them.
+- **Portable** keeps OpenMW, Morrowind, the tools, mods, settings and saves in one folder.
+  - Move the folder to another drive, or copy it to another Windows PC.
+  - Start the game without this app, using `Play.cmd`.
+
+### Installing mods
+
+- See the download and install sizes first.
+- Install a whole list with a Premium account.
+- Install with a Free account, clicking "Slow download" on each Nexus page (tested with a few files, not a whole list).
+- See how many mods are downloaded out of the total.
+- See the speed of each file, and the total speed, in MB/s.
+- Stop and continue, or close the app during a download and continue later.
+
+### Configuring and playing
+
+- Set up OpenMW for the list with MOMW Configurator.
+- Go back to your earlier settings.
+- Leave missing files out of the load order (tested only by Claude, on a real list).
+- Prepare walking paths for characters (tested only by Claude, on a real Portable list).
+- Check the list before playing, and run a full check with OpenMW-Validator.
+- Start the game from the app.
+
+### Changing a list
+
+- Turn mods off and on again.
+- Add your own mods, several at once, from `.zip`, `.7z` and `.rar` files.
+- Choose where your own mods load, and remove them again.
+- Check for list updates.
+
+### Managing lists and the app
+
+- See all your lists in one place, each with its next step.
+- Remove a list from the app without deleting its files.
+- Delete downloaded files to free space.
+- Choose a default folder for new lists, and check for updates when the app opens.
+- Read the built-in help without the internet.
+
+## Linux
+
+shadowtheimpure tested these in the real app on Ubuntu 24.04, running inside Windows (WSL), with a Standard list and a Premium account:
+
+- Add the Linux Tools Pack and the official OpenMW file.
+- Sign in to Nexus, and stay signed in after closing the app.
+- Install the whole Starter Pack, with download speeds shown, and stop and continue partway.
+- Configure the list and run the full check.
+- Start a new game, save it, and load it again.
+
+And on Linux Mint 22 in VirtualBox, with the AppImage, a Standard list and a Premium account, unless a note says otherwise:
+
+- Sign in to Nexus, and stay signed in after closing the app or restarting (Mint asks for the keyring password).
+- Install a list, with stop and continue partway.
+- Configure the list and run the full check.
+- Start the game.
+- Turn mods off and on again.
+- Add your own mods and remove them.
+- Prepare walking paths for characters.
+- Install with a Free account, clicking "Slow download" on each Nexus page, with stop and continue (tested with a few files, not a whole list).
+
+Tested only by Claude:
+
+- The (fake) Nexus key is saved in GNOME Keyring, also when no wallet exists yet. Other keyrings that support Secret Service should work, but haven't been tested.
+- Nexus links for Free accounts: your own link setting is put back afterwards. Free accounts haven't been tried on KDE.
+
+## Not tested yet
+
+- Updating a list to a newer version, including with mods turned off or your own mods added
+- Installing a whole list with a Free account
+- `.rar` mods split into several files
+- Other Linux distros and desktops, such as KDE
+- Everything on macOS
