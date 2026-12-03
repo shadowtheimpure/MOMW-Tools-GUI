@@ -74,6 +74,8 @@ Tested only by Claude, on Ubuntu 24.04 running inside Windows (WSL):
 - The app builds and opens.
 - It installs the real Linux Tools Pack, and the tools it checks start.
 - It opens the official OpenMW file for Linux.
+- It configures a copy of the Starter Pack, and the full check finds no problems.
+- OpenMW then opens to its main menu.
 - It saves a (fake) Nexus key in GNOME Keyring. Other keyrings that support Secret Service should work, but haven't been tested.
 
 Linux doesn't support Free Nexus accounts or the Flatpak version of OpenMW yet. The first Linux version won't offer Portable lists.
@@ -83,7 +85,7 @@ Linux doesn't support Free Nexus accounts or the Flatpak version of OpenMW yet. 
 - Updating a list to a newer version, including with mods turned off or your own mods added
 - Installing a whole list with a Free account
 - `.rar` mods split into several files
-- Installing, configuring and playing on Linux
+- Installing mods and playing on Linux, and using the app's own screens for this
 - Everything on macOS
 ## Building
 

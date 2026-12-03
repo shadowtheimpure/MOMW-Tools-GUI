@@ -491,4 +491,7 @@ Because the project is standalone (D5), every pack update could change tool beha
 - Tested with a fake key in a temporary session: GNOME Keyring with a wallet, GNOME Keyring without one (its password window answered), and the failure without password storage. Not tested: KWallet, KeePassXC, a locked wallet.
 - Stop on Linux asks umo first and waits 4 s, like on Windows.
 - Built with rustc 1.91 and --ignore-rust-version; some libraries ask for 1.94. The app starts, and the Tools Pack, Nexus account, Locations and Settings screens look right. Development builds show Portable folders; released Linux builds don't.
-- Not tested on Linux: the real Tools Pack, umo, file windows, a real install, Configure, playing, other distros, a distro-independent package.
+- OpenMW's folders follow XDG_CONFIG_HOME and XDG_DATA_HOME. Not tested with custom ones.
+- Tested with real files: importing Tools Pack 1.60 and OpenMW 0.51.0, the tool check, umo `check` and `list local` with a fake key (key not written; `list local` also wrote `~/.cache/umomwd/cache.db` and `~/.local/share/icons/umo.ico`).
+- Tested on a copy of the Starter Pack installed on Windows: Standard Configure (17 s, 192 folders, nothing missing), the validator (99,781 files, 88 plugins, no problems; on the portable copy with the Standard settings put in), and OpenMW started directly up to its main menu and closed, on a hidden screen with software drawing.
+- Not tested on Linux: file windows, a real install with umo, playing a game, Configure and Play through the app's screens, other distros and desktops, a distro-independent package.
