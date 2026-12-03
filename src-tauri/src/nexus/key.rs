@@ -71,7 +71,13 @@ impl OsKeyStore {
 
 impl KeyStore for OsKeyStore {
     fn get(&self) -> Result<Option<ApiKey>, String> {
-        let found = match self.entry()?.get_password() {
+        #[cfg(target_os = "linux")]
+        if let Some(k) = super::kwallet::find() {
+            // An empty or odd value is no key: the user can just sign in again.
+            return Ok(k.get(&self.service)?.and_then(|t| ApiKey::parse(&t)));
+        }
+        let entry = self.entry()?;
+        let found = match entry.get_password() {
             // Also if a main wallet was made after the key was saved.
             Err(e) if no_main_wallet(&e) || nothing_there(&e) => self.own_wallet()?.get_password(),
             r => r,
@@ -87,7 +93,16 @@ impl KeyStore for OsKeyStore {
     }
 
     fn set(&self, key: &ApiKey) -> Result<(), String> {
-        match self.entry()?.set_password(key.secret()) {
+        #[cfg(target_os = "linux")]
+        if let Some(k) = super::kwallet::find() {
+            k.set(&self.service, key.secret())?;
+            return match k.get(&self.service)? {
+                Some(t) if t == key.secret() => Ok(()),
+                _ => Err("KWallet did not save the Nexus key.".into()),
+            };
+        }
+        let entry = self.entry()?;
+        match entry.set_password(key.secret()) {
             Err(e) if no_main_wallet(&e) => self.own_wallet()?.set_password(key.secret()),
             r => r,
         }
@@ -95,7 +110,12 @@ impl KeyStore for OsKeyStore {
     }
 
     fn delete(&self) -> Result<(), String> {
-        let done = match self.entry()?.delete_credential() {
+        #[cfg(target_os = "linux")]
+        if let Some(k) = super::kwallet::find() {
+            return k.delete(&self.service);
+        }
+        let entry = self.entry()?;
+        let done = match entry.delete_credential() {
             Err(e) if no_main_wallet(&e) => self.own_wallet()?.delete_credential(),
             // There may be an older one.
             Ok(()) | Err(keyring::Error::NoEntry) if cfg!(target_os = "linux") => {

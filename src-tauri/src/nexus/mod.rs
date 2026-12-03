@@ -6,6 +6,8 @@
 
 pub mod account;
 pub mod key;
+#[cfg(target_os = "linux")]
+mod kwallet;
 pub mod sso;
 
 #[cfg(test)]

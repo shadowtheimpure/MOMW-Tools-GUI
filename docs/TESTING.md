@@ -76,9 +76,16 @@ And on Linux Mint 22 in VirtualBox, with the AppImage, a Standard list and a Pre
 - Prepare walking paths for characters.
 - Install with a Free account, clicking "Slow download" on each Nexus page, with stop and continue (tested with a few files, not a whole list).
 
+And on Kubuntu 24.04 (KDE) in VirtualBox, with the AppImage and a Premium account:
+
+- Sign in to Nexus, and stay signed in after closing the app or restarting.
+- Install mods, with stop and continue partway.
+- Configure the list and prepare walking paths for characters.
+- Start the game.
+
 Tested only by Claude:
 
-- The (fake) Nexus key is saved in GNOME Keyring, also when no wallet exists yet. Other keyrings that support Secret Service should work, but haven't been tested.
+- The (fake) Nexus key is saved in GNOME Keyring, also when no wallet exists yet. The app starts KWallet itself and uses it directly. Versions 5 and 6 were tested with a pretend KWallet. KeePassXC and other keyrings that support Secret Service should work, but haven't been tested.
 - Nexus links for Free accounts: your own link setting is put back afterwards. Free accounts haven't been tried on KDE.
 
 ## Not tested yet
@@ -86,5 +93,6 @@ Tested only by Claude:
 - Updating a list to a newer version, including with mods turned off or your own mods added
 - Installing a whole list with a Free account
 - `.rar` mods split into several files
-- Other Linux distros and desktops, such as KDE
+- Free accounts on KDE
+- Other Linux distros and desktops
 - Everything on macOS

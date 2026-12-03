@@ -2319,6 +2319,7 @@ dependencies = [
  "uuid",
  "windows-sys 0.61.2",
  "winreg",
+ "zbus 4.4.0",
  "zip",
 ]
 

@@ -510,3 +510,8 @@ Because the project is standalone (D5), every pack update could change tool beha
 - It needs glibc 2.39, so Debian 12, Ubuntu 22.04 and Mint 21 are too old. The official OpenMW 0.51.0 needs 2.38.
 - Other programs don't get the AppImage's own settings: `AppRun` keeps the earlier values in `MOMW_WAS_...`, and `process::command` and a small `xdg-open` put them back.
 - Tested: 124 unit tests on Windows, 113 on Linux; normal start (mounted, and unmounted after closing); first screen with the system's own GTK and WebKit hidden; the `xdg-open` wrapper; a fake Nexus link through the AppImage. The keyring test passed with the test program, not inside the AppImage. Not tested: other distros and desktops, or Wayland.
+
+**KDE (2026-12-03, Kubuntu 24.04 in VirtualBox):**
+- KWallet wasn't running, so there was no password storage: the app now starts it.
+- After a restart the app reported a damaged key. Likely cause, from KWallet 5.115's code: its Secret Service forgets which program opened the wallet when that program disconnects, and returns an empty secret. `nexus/kwallet.rs` now uses KWallet's own D-Bus calls where KWallet provides the password storage, and reads the key back after saving. Newer versions with a separate Secret Service program use the normal path.
+- Tested with a pretend KWallet 5 and 6 (also refusing to open, and losing what was saved) and GNOME Keyring. The user confirmed that sign-in survives a restart. With a Premium account, before that fix: install with stop and continue, configure, navmeshes and playing worked. Not tested: a Free account on KDE, KWallet 6 for real, KeePassXC.
