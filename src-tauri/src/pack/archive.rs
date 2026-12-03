@@ -19,15 +19,6 @@ pub enum Format {
     TarGz,
 }
 
-impl Format {
-    pub fn id(self) -> &'static str {
-        match self {
-            Format::Zip => "zip",
-            Format::TarGz => "tar.gz",
-        }
-    }
-}
-
 const INCOMPLETE: &str =
     "The file couldn't be read completely. The download may have been interrupted; try downloading it again.";
 

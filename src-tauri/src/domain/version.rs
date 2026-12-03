@@ -85,6 +85,7 @@ impl PackVersionInfo {
         Version::parse(&self.pack)
     }
 
+    #[cfg(test)]
     pub fn component(&self, name: &str) -> Option<&ComponentVersion> {
         self.components.iter().find(|c| c.name.eq_ignore_ascii_case(name))
     }

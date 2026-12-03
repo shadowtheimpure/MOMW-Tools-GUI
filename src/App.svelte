@@ -19,8 +19,7 @@
   import Settings from "./lib/screens/Settings.svelte";
   import { checkUpdates } from "./lib/updates.svelte";
 
-  // Onboarding steps from docs/PLAN.md §5. Steps marked ready exist so far;
-  // the rest are placeholders so the shape of the app is visible.
+  // Onboarding steps from docs/PLAN.md §5.
   let portable = $state(false);
   // Open with the user's lists, if there are any.
   onMount(async () => {
@@ -56,16 +55,16 @@
     }
   });
   let steps = $derived([
-    { id: "tools", label: "Tools Pack", ready: true },
-    { id: "nexus", label: "Nexus account", ready: true },
-    { id: "list", label: "Choose a mod list", ready: true },
-    { id: "locations", label: "Locations", ready: true },
-    { id: "review", label: "Review and create", ready: true },
-    { id: "install", label: "Install", ready: true },
-    { id: "configure", label: "Configure", ready: true },
-    { id: "play", label: "Check and play", ready: true },
+    { id: "tools", label: "Tools Pack" },
+    { id: "nexus", label: "Nexus account" },
+    { id: "list", label: "Choose a mod list" },
+    { id: "locations", label: "Locations" },
+    { id: "review", label: "Review and create" },
+    { id: "install", label: "Install" },
+    { id: "configure", label: "Configure" },
+    { id: "play", label: "Check and play" },
     // Hidden on systems where it hasn't passed the tests in PLAN.md 4.6.
-    ...(portable ? [{ id: "portable", label: "Portable folders", ready: true }] : []),
+    ...(portable ? [{ id: "portable", label: "Portable folders" }] : []),
   ]);
   let active = $state("");
   // The mod list a screen should open with.
@@ -93,9 +92,7 @@
       {#each steps as step, i}
         <button
           class:active={active === step.id}
-          disabled={!step.ready}
           onclick={() => openStep(step.id, "")}
-          title={step.ready ? "" : "Coming in a later milestone"}
         >
           <span class="num">{i + 1}</span>
           {step.label}

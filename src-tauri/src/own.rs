@@ -204,7 +204,7 @@ fn real_home(inst: &Instance) -> Result<PathBuf, String> {
     }
 }
 
-/// Copy a folder or archive in, and look at what is in it. `tool`: 7-Zip. `tool`: 7-Zip.
+/// Copy a folder or archive in, and look at what is in it. `tool`: 7-Zip.
 pub fn add(inst: &Instance, source: &Path, tool: &Path) -> Result<OwnMod, String> {
     let home = real_home(inst)?;
     // Left by a crash.

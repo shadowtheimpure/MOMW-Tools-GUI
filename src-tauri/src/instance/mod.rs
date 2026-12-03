@@ -387,6 +387,7 @@ impl InstanceStore {
         Ok(())
     }
 
+    #[cfg(test)]
     pub fn add_standard(&self, name: &str, mod_list: &str, paths: InstancePaths) -> Result<Instance, String> {
         self.add_standard_with(name, mod_list, None, paths)
     }
@@ -417,6 +418,7 @@ impl InstanceStore {
     }
 
     /// Create the record for a new Portable instance in `root`.
+    #[cfg(test)]
     pub fn create_portable(&self, root: &Path, name: &str, mod_list: &str) -> Result<Instance, String> {
         if !root.is_absolute() {
             return Err("Choose a full folder path.".into());

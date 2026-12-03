@@ -99,7 +99,6 @@ pub struct Inspection {
     pub detected_os: Option<super::platform::Os>,
     pub has_version_txt: bool,
     pub file_count: usize,
-    pub dir_count: usize,
     pub total_bytes: u64,
     pub unsafe_entries: Vec<String>,
     pub skipped_entries: Vec<String>,
@@ -171,7 +170,7 @@ pub fn inspect(entries: &[RawEntry], platform: &Platform) -> Inspection {
                 ins.file_count += 1;
                 rel_files.push(rel);
             }
-            EntryKind::Dir => ins.dir_count += 1,
+            EntryKind::Dir => {}
             EntryKind::Other => ins.skipped_entries.push(rel.to_string()),
         }
     }

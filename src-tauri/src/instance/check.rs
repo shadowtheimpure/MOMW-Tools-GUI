@@ -13,7 +13,6 @@ use crate::domain::openmw_cfg::{entries, make_relative, scan, AbsPath, LeakKind,
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CheckReport {
-    pub folders_checked: usize,
     /// Paths that are full, lead outside the instance, or depend on the PC.
     pub leaks: Vec<String>,
     pub missing_folders: Vec<String>,
@@ -90,7 +89,6 @@ pub fn check(inst: &Instance) -> Result<CheckReport, String> {
             };
             report.leaks.push(format!("{}:{}: {}={} ({why})", file.display(), l.line, l.key, l.value));
         }
-        report.folders_checked += found.folders.len();
         if i == 0 {
             // Without these, OpenMW uses the folders in the user's profile.
             for (key, what) in [("user-data", "Saves"), ("config", "Settings")] {
@@ -204,7 +202,6 @@ pub fn check_any(inst: &Instance) -> Result<CheckReport, String> {
                     add_names(&dir.join(&value).join("vfs"), &mut available);
                 }
                 "data" | "data-local" => {
-                    report.folders_checked += 1;
                     let folder = dir.join(&value);
                     if folder.is_dir() {
                         add_names(&folder, &mut available);

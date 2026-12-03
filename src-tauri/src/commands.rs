@@ -42,7 +42,6 @@ use crate::validate;
 pub struct PlatformInfo {
     pub os: String,
     pub os_name: String,
-    pub arch: String,
     pub archive_file_name: String,
     pub download_page: String,
     /// Set if the Tools Pack can't be used on this machine at all.
@@ -56,7 +55,6 @@ pub struct PlatformInfo {
 pub struct PackStatus {
     pub current: Option<InstalledPack>,
     pub installed: Vec<InstalledPack>,
-    pub packs_dir: String,
 }
 
 async fn blocking<T: Send + 'static>(
@@ -170,7 +168,6 @@ pub fn get_platform(store: State<'_, PackStore>) -> PlatformInfo {
     PlatformInfo {
         os: p.os.id().into(),
         os_name: p.os.display_name().into(),
-        arch: p.arch.id().into(),
         archive_file_name: p.os.archive_file_name().into(),
         download_page: DOWNLOAD_PAGE.into(),
         support_error,
@@ -183,11 +180,7 @@ pub fn get_platform(store: State<'_, PackStore>) -> PlatformInfo {
 pub fn get_pack_status(store: State<'_, PackStore>) -> PackStatus {
     let st = store.snapshot();
     let current = st.current.as_ref().and_then(|c| st.installed.iter().find(|p| &p.version == c).cloned());
-    PackStatus {
-        current,
-        installed: st.installed,
-        packs_dir: store.packs_dir().to_string_lossy().into_owned(),
-    }
+    PackStatus { current, installed: st.installed }
 }
 
 /// Newest matching archive in the user's Downloads folder, if any.

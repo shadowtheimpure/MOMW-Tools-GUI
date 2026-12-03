@@ -1,34 +1,33 @@
 //! MOMW Tools GUI: a front end for the MOMW Tools Pack.
 //! See docs/PLAN.md for the architecture.
 
-pub mod appupdate;
+mod appupdate;
 mod commands;
-pub mod configure;
-pub mod domain;
-pub mod downloads;
-pub mod install;
-pub mod instance;
-pub mod lists;
-pub mod locations;
-pub mod nexus;
+mod configure;
+mod domain;
+mod downloads;
+mod install;
+mod instance;
+mod lists;
+mod locations;
+mod nexus;
 pub mod nxm;
 // Its tests run everywhere.
 #[cfg(any(test, target_os = "linux"))]
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod nxm_linux;
-pub mod own;
-pub mod pack;
-pub mod play;
+mod own;
+mod pack;
+mod play;
 pub mod process;
-pub mod settings;
-pub mod skip;
+mod settings;
+mod skip;
 mod tracker;
-pub mod umo;
-pub mod validate;
+mod umo;
+mod validate;
 
 use tauri::Manager;
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

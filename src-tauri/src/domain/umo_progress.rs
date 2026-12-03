@@ -65,10 +65,6 @@ impl Progress {
         self.rows.values().cloned().collect()
     }
 
-    pub fn failed(&self) -> usize {
-        self.rows.values().filter(|r| r.error.is_some()).count()
-    }
-
     fn row(&mut self, name: &str) -> &mut ModRow {
         self.rows.entry(name.to_string()).or_insert_with(|| ModRow {
             name: name.to_string(),
@@ -279,7 +275,7 @@ mod tests {
         p.apply(r#"{"action":"run_actions","state":"complete"}"#);
         assert_eq!(p.rows()[0].stage, Stage::Done);
         // umo carries on with a failed mod; the error must stay visible.
-        assert_eq!(p.failed(), 1);
+        assert_eq!(p.rows().iter().filter(|r| r.error.is_some()).count(), 1);
     }
 
     #[test]

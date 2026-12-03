@@ -103,11 +103,9 @@ pub struct PackState {
 pub struct InspectResult {
     pub archive_path: String,
     pub file_name: String,
-    pub format: String,
     pub pack_version: Option<String>,
     pub components: Vec<ComponentDto>,
     pub compatibility: String,
-    pub detected_os: Option<String>,
     pub file_count: usize,
     pub total_bytes: u64,
     pub errors: Vec<String>,
@@ -298,7 +296,7 @@ impl PackStore {
 
     /// Check an archive without extracting anything.
     pub fn inspect_archive(&self, archive: &Path) -> Result<InspectResult, String> {
-        let (listing, ins, info, compat, v) = self.inspect_inner(archive)?;
+        let (_, ins, info, compat, v) = self.inspect_inner(archive)?;
         let pack_version = info.as_ref().map(|i| i.pack.clone());
         let already_installed = pack_version
             .as_ref()
@@ -307,11 +305,9 @@ impl PackStore {
         Ok(InspectResult {
             archive_path: archive.to_string_lossy().into_owned(),
             file_name: file_name_of(archive),
-            format: listing.format.id().into(),
             pack_version,
             components: components_of(info.as_ref()),
             compatibility: compat.id().into(),
-            detected_os: ins.detected_os.map(|o| o.id().to_string()),
             file_count: ins.file_count,
             total_bytes: ins.total_bytes,
             can_install: v.ok() && compat.allowed(),

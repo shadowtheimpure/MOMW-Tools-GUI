@@ -100,21 +100,6 @@ pub enum ToolRole {
 }
 
 impl ToolRole {
-    pub fn id(self) -> &'static str {
-        match self {
-            ToolRole::Umo => "umo",
-            ToolRole::Configurator => "momw-configurator",
-            ToolRole::Tes3cmd => "tes3cmd",
-            ToolRole::DeltaPlugin => "delta-plugin",
-            ToolRole::SevenZip => "7zmo",
-            ToolRole::GoCoverify => "gocoverify",
-            ToolRole::Lumenaire => "lumenaire",
-            ToolRole::Validator => "openmw-validator",
-            ToolRole::MergedLands => "merged-lands",
-            ToolRole::Wraithguard => "wraithguard",
-        }
-    }
-
     pub fn display_name(self) -> &'static str {
         match self {
             ToolRole::Umo => "umo",
@@ -195,6 +180,7 @@ impl Platform {
     }
 
     /// Extra files that must be executable but aren't tools the GUI calls.
+    #[cfg(unix)]
     pub fn extra_executables(&self) -> Vec<String> {
         match self.os {
             Os::Windows => vec![],

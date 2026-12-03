@@ -5,7 +5,6 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 export interface PlatformInfo {
   os: "windows" | "macos" | "linux";
   osName: string;
-  arch: "amd64" | "arm64";
   archiveFileName: string;
   downloadPage: string;
   supportError: string | null;
@@ -53,7 +52,6 @@ export interface AppInfo {
 export interface PackStatus {
   current: InstalledPack | null;
   installed: InstalledPack[];
-  packsDir: string;
 }
 
 export interface FoundArchive {
@@ -68,11 +66,9 @@ export type Compatibility = "tested" | "supported-untested" | "newer-untested" |
 export interface InspectResult {
   archivePath: string;
   fileName: string;
-  format: string;
   packVersion: string | null;
   components: Component[];
   compatibility: Compatibility;
-  detectedOs: string | null;
   fileCount: number;
   totalBytes: number;
   errors: string[];
@@ -240,7 +236,6 @@ export interface PlaySnapshot {
 export interface CheckReport {
   /** Standard only: OpenMW's settings are for something else now. */
   inactive: boolean;
-  foldersChecked: number;
   leaks: string[];
   missingFolders: string[];
   missingFiles: string[];
