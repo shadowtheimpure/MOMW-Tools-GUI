@@ -77,17 +77,20 @@ shadowtheimpure tested these in the real app on Ubuntu 24.04, running inside Win
 - Configure the list and run the full check.
 - Start a new game, save it, and load it again.
 
-And on Linux Mint 22 in VirtualBox, with the AppImage, a Standard list and a Free account:
+And on Linux Mint 22 in VirtualBox, with the AppImage, a Standard list and a Premium account:
 
-- Sign in to Nexus, and stay signed in after closing the app.
+- Sign in to Nexus, and stay signed in after closing the app or restarting (Mint asks for the keyring password).
 - Install a list, with stop and continue partway.
 - Configure the list and run the full check.
 - Start the game.
+- Turn mods off and on again.
+- Add your own mods and remove them.
+- Prepare walking paths for characters.
 
 Tested only by Claude:
 
 - The (fake) Nexus key is saved in GNOME Keyring, also when no wallet exists yet. Other keyrings that support Secret Service should work, but haven't been tested.
-- Nexus links for Free accounts: your own link setting is put back afterwards. This hasn't been tried on KDE.
+- Nexus links for Free accounts: a fake link reaches the app, and your own link setting is put back. This hasn't been tried with a real Free account or on KDE.
 
 Linux doesn't support the Flatpak version of OpenMW. The first Linux version won't offer Portable lists.
 
@@ -96,9 +99,9 @@ The AppImage needs a Linux version from about spring 2024 or later (glibc 2.39).
 ## Not tested yet
 
 - Updating a list to a newer version, including with mods turned off or your own mods added
-- Installing a whole list with a Free account on Windows
+- Installing a whole list with a Free account
 - `.rar` mods split into several files
-- Other Linux distros and desktops, such as KDE, and changing a list on Linux
+- Other Linux distros and desktops, such as KDE, and Free accounts on Linux
 - Everything on macOS
 
 ## Building
