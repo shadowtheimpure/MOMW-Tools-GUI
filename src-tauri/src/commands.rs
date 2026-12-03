@@ -358,9 +358,9 @@ impl Drop for CopyGuard {
     }
 }
 
-/// Portable passed its tests (docs/PLAN.md §4.6) on Windows only. Elsewhere it
-/// stays off in released versions.
-const PORTABLE: bool = cfg!(windows) || cfg!(debug_assertions);
+/// Portable (docs/PLAN.md §4.6) is for Windows and Linux. Elsewhere it stays off
+/// in released versions.
+const PORTABLE: bool = cfg!(windows) || cfg!(target_os = "linux") || cfg!(debug_assertions);
 
 fn portable_allowed() -> Result<(), String> {
     if PORTABLE {

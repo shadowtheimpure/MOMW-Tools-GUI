@@ -1,6 +1,7 @@
 <script lang="ts">
   // Help that works offline. Button names here must match the other screens.
   let { portable }: { portable: boolean } = $props();
+  const windows = navigator.userAgent.includes("Windows");
 
   const topics = [
     { id: "start", label: "Getting started" },
@@ -67,7 +68,14 @@
           <li>Move or copy the whole folder.</li>
           <li>Open the app. On My mod lists, click Find the folder… if you see it, or else Open a portable folder… at the bottom.</li>
         </ol>
-        <p>To play without this app, open Play.cmd in the folder. On another computer, sign in to Nexus again before you install mods.</p>
+        <p>
+          To play without this app, {windows ? "open Play.cmd" : "run play.sh"} in the folder. On another computer, sign
+          in to Nexus again before you install mods.
+        </p>
+        <p>A folder made on Windows only works on Windows. One made on Linux only works on Linux.</p>
+        {#if !windows}
+          <p>If play.sh opens as text, right-click it and choose the option to run it as a program.</p>
+        {/if}
       </div>
     {:else}
       <div class="card">

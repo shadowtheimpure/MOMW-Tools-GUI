@@ -519,3 +519,9 @@ Because the project is standalone (D5), every pack update could change tool beha
 **Fedora 45 KDE (2026-12-03, VirtualBox):**
 - The user tested the AppImage: adding the Tools Pack, sign-in (kept after reopening the app and restarting), install with stop and continue, configure and playing all worked without errors. The account type and which KWallet path the app used were not recorded.
 - Dolphin showed a general icon for the AppImage file. Its icon (`.DirIcon`, 128x128 PNG) is present and was shown on the other systems. KDE bug 510656 has a user report that Fedora lacks the part Dolphin needs for AppImage icons (libappimage); not checked on the machine. No change made.
+
+**Portable on Linux (2026-12-03):**
+- `PORTABLE` is now on for Linux. Folders from the other system (Windows or not) are refused when opened.
+- Linux OpenMW has 44 links between library files. Links to files inside the OpenMW folder become real copies (about 90 MB more), so the folder also works on drives without links. `lib` is always copied. Creating stops early on a drive that doesn't let programs start.
+- Configure sends Lumenaire's settings to `state/home`, and umo's second cache goes to `state/umo/cache`. umo still writes `~/.local/share/icons/umo.ico`.
+- Tested in WSL with a separate home folder and the rest of the home folder read-only: create from the 0.51.0 download and from a folder (identical), configure the Starter Pack (196 folders, no leaks), move, start through `play.sh` to the main menu. Outside: only the graphics driver's cache. Real umo with a fake key. 126 unit tests on Windows, 117 on Linux. The user confirmed on Fedora 45 KDE that every step they were asked to try works: create from the download, install with stop and continue, configure with navmesh, play and save, move, `play.sh` with the save, find the folder again, configure again. Not tested: exFAT, other distros, another computer.

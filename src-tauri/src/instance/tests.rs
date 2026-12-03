@@ -104,6 +104,12 @@ fn saves_and_settings_must_stay_inside() {
 }
 
 #[test]
+fn folders_from_another_system_are_refused() {
+    assert!(wrong_system("openmw.exe", true).is_ok() && wrong_system("openmw", false).is_ok());
+    assert!(wrong_system("Fork.EXE", false).is_err() && wrong_system("openmw", true).is_err());
+}
+
+#[test]
 fn a_copy_gets_its_own_id() {
     let t = Temp::new();
     let s = store(&t);

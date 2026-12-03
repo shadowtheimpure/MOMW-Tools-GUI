@@ -145,7 +145,14 @@ fn done_bytes(items: &[Item], root: &Path) -> u64 {
     items.iter().filter(|i| i.done(root)).map(|i| i.bytes).sum()
 }
 
-fn walk(dir: &Path, to: &Path, out: &mut Vec<Item>, links: &mut usize) -> Result<(), String> {
+/// Links to a file inside `within` become that file. Others are only counted.
+fn walk(
+    dir: &Path,
+    to: &Path,
+    within: Option<&Path>,
+    out: &mut Vec<Item>,
+    links: &mut usize,
+) -> Result<(), String> {
     let err = |e: std::io::Error| format!("Couldn't read {}: {e}", dir.display());
     for entry in fs::read_dir(dir).map_err(err)? {
         let entry = entry.map_err(err)?;
@@ -153,9 +160,12 @@ fn walk(dir: &Path, to: &Path, out: &mut Vec<Item>, links: &mut usize) -> Result
         let target = to.join(entry.file_name());
         if kind.is_symlink() {
             // A link could lead out of the folder, or round in a circle.
-            *links += 1;
+            match within.and_then(|w| linked_file(&entry.path(), w)) {
+                Some((from, bytes)) => out.push(Item { from, to: target, bytes }),
+                None => *links += 1,
+            }
         } else if kind.is_dir() {
-            walk(&entry.path(), &target, out, links)?;
+            walk(&entry.path(), &target, within, out, links)?;
         } else {
             let bytes = entry.metadata().map_err(err)?.len();
             out.push(Item { from: entry.path(), to: target, bytes });
@@ -164,13 +174,21 @@ fn walk(dir: &Path, to: &Path, out: &mut Vec<Item>, links: &mut usize) -> Result
     Ok(())
 }
 
+/// The file a link stands for. Linux versions of OpenMW use these for their
+/// libraries. Copies also work on drives that can't hold links.
+fn linked_file(link: &Path, within: &Path) -> Option<(PathBuf, u64)> {
+    let real = link.canonicalize().ok()?;
+    let meta = fs::metadata(&real).ok()?;
+    (meta.is_file() && real.starts_with(within.canonicalize().ok()?)).then(|| (real, meta.len()))
+}
+
 fn total(items: &[Item]) -> u64 {
     items.iter().map(|i| i.bytes).sum()
 }
 
 fn is_core_folder(name: &str) -> bool {
     let n = name.to_lowercase();
-    n == "resources" || n.starts_with("osgplugins")
+    n == "resources" || n == "lib" || n.starts_with("osgplugins")
 }
 
 /// Folders people keep next to OpenMW that aren't part of it.
@@ -208,10 +226,13 @@ fn scan_engine(src: &EngineSource) -> Result<Engine, String> {
         let name = entry.file_name().to_string_lossy().into_owned();
         let to = Path::new("OpenMW").join(entry.file_name());
         if kind.is_symlink() {
-            out.links += 1;
+            match linked_file(&entry.path(), &src.dir) {
+                Some((from, bytes)) => out.files.push(Item { from, to, bytes }),
+                None => out.links += 1,
+            }
         } else if kind.is_dir() {
             let mut items = vec![];
-            walk(&entry.path(), &to, &mut items, &mut out.links)?;
+            walk(&entry.path(), &to, Some(&src.dir), &mut items, &mut out.links)?;
             let bytes = total(&items);
             let required = is_core_folder(&name);
             let suggested = required || src.managed || (!is_user_folder(&name) && bytes < BIG_FOLDER);
@@ -227,7 +248,7 @@ fn scan_engine(src: &EngineSource) -> Result<Engine, String> {
 
 fn scan_morrowind(m: &Morrowind, links: &mut usize) -> Result<Vec<Item>, String> {
     let mut items = vec![];
-    walk(&m.data_files, &Path::new("Morrowind").join("Data Files"), &mut items, links)?;
+    walk(&m.data_files, &Path::new("Morrowind").join("Data Files"), None, &mut items, links)?;
     let bytes = fs::metadata(&m.ini).map_err(|e| format!("Couldn't read {}: {e}", m.ini.display()))?.len();
     items.push(Item { from: m.ini.clone(), to: Path::new("Morrowind").join("Morrowind.ini"), bytes });
     Ok(items)
@@ -543,6 +564,8 @@ pub fn create(
         let p = req.target.join(name);
         fs::create_dir_all(&p).map_err(|e| format!("Couldn't create {}: {e}", p.display()))?;
     }
+    #[cfg(unix)]
+    can_run_programs(&req.target.join("state"))?;
     if let EngineChoice::Download(d, _) = req.engine {
         if !setup.extracted {
             extract_engine(d, req, bytes, cancel, on_progress)?;
@@ -554,6 +577,42 @@ pub fn create(
     finish(store, req, &record)
 }
 
+/// Some drives are set up so that nothing on them can be started.
+#[cfg(unix)]
+fn can_run_programs(dir: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    let file = dir.join("run-test.sh");
+    let made = fs::write(&file, "#!/bin/sh\nexit 0\n")
+        .and_then(|()| fs::set_permissions(&file, fs::Permissions::from_mode(0o755)));
+    let denied = made.is_ok()
+        && crate::process::command(&file)
+            .status()
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied);
+    let _ = fs::remove_file(&file);
+    if denied {
+        return Err("This drive doesn't let programs start, so the game couldn't run from it. Delete this unfinished setup and choose a folder on another drive.".into());
+    }
+    Ok(())
+}
+
+/// Replace links with copies, so the folder can be moved to any drive.
+fn replace_links(dir: &Path, within: &Path) -> Result<(), String> {
+    let err = |p: &Path, e: std::io::Error| format!("Couldn't copy {}: {e}", p.display());
+    for entry in fs::read_dir(dir).map_err(|e| err(dir, e))? {
+        let entry = entry.map_err(|e| err(dir, e))?;
+        let (p, kind) = (entry.path(), entry.file_type().map_err(|e| err(dir, e))?);
+        if kind.is_dir() {
+            replace_links(&p, within)?;
+        } else if kind.is_symlink() {
+            let Some((real, _)) = linked_file(&p, within) else { continue };
+            let mut part = p.clone().into_os_string();
+            part.push(".part");
+            fs::copy(&real, &part).and_then(|_| fs::rename(&part, &p)).map_err(|e| err(&p, e))?;
+        }
+    }
+    Ok(())
+}
+
 /// Top folders of a Portable instance.
 pub(super) const PARTS: [&str; 8] =
     ["OpenMW", "Morrowind", "config", "userdata", "mods", "downloads", "state", TOOLS];
@@ -561,7 +620,7 @@ pub(super) const TOOLS: &str = "tools";
 
 fn scan_tools(dir: &Path) -> Result<Vec<Item>, String> {
     let mut items = vec![];
-    walk(dir, Path::new(TOOLS), &mut items, &mut 0)?;
+    walk(dir, Path::new(TOOLS), Some(dir), &mut items, &mut 0)?;
     Ok(items)
 }
 
@@ -654,6 +713,7 @@ fn extract_engine(
         return Err(CANCELLED.into());
     }
     result?;
+    replace_links(&to, &to)?;
     let found = engine::inspect(&to, req.os)?;
     if found.dir != to || !found.programs.iter().any(|p| p == req.engine.program()) {
         return Err("The extracted OpenMW isn't complete. Download it again.".into());
@@ -816,7 +876,7 @@ mod tests {
         let inst = add_tools(&store, &inst, &pack(&t), &AtomicBool::new(false), &mut |_| {}).unwrap();
         assert!(target.join("tools/umo.exe").is_file() && check(&inst).unwrap().ok());
         assert!(check(&inst).unwrap().notes.is_empty());
-        assert_eq!(store.open_portable(&target).unwrap().record.paths.tools, Some("tools".into()));
+        assert_eq!(super::super::read_record(&target).unwrap().paths.tools, Some("tools".into()));
     }
 
     fn sources(t: &Temp, managed: bool) -> (EngineChoice, Morrowind) {
@@ -1006,7 +1066,13 @@ mod tests {
         let t = Temp::new();
         let target = t.0.join("new");
         let (store, r) = run(&t, &target, &[], false);
-        store.forget(&r.unwrap().record.id).unwrap();
+        let mut record = r.unwrap().record;
+        store.forget(&record.id).unwrap();
+        // Windows programs are refused elsewhere.
+        if !cfg!(windows) {
+            record.program = Some("fork".into());
+            write_record(&target, &record).unwrap();
+        }
         store.note_unfinished(&target).unwrap();
         assert!(resume::list(&store).is_empty());
         assert_eq!(store.list().len(), 1);
@@ -1148,6 +1214,34 @@ mod tests {
         assert!(store.list().is_empty() && !target.join("state/instance.json").exists());
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn links_inside_openmw_become_files() {
+        use std::os::unix::fs::symlink;
+        let t = Temp::new();
+        sources(&t, false);
+        let lib = t.0.join("engine/lib");
+        put(lib.join("libx.so.1.2"), "library");
+        put(t.0.join("secret"), "outside");
+        symlink("libx.so.1.2", lib.join("libx.so.1")).unwrap();
+        symlink("libx.so.1", lib.join("libx.so")).unwrap();
+        symlink(t.0.join("secret"), lib.join("out")).unwrap();
+        symlink("missing", lib.join("broken")).unwrap();
+        let target = t.0.join("new");
+        // "lib" is always copied.
+        run(&t, &target, &[], false).1.unwrap();
+        for f in ["libx.so", "libx.so.1", "libx.so.1.2"] {
+            let m = fs::symlink_metadata(target.join("OpenMW/lib").join(f)).unwrap();
+            assert!(m.is_file() && m.len() == 7, "{f}");
+        }
+        assert!(!target.join("OpenMW/lib/out").exists() && !target.join("OpenMW/lib/broken").exists());
+
+        replace_links(&lib, &lib).unwrap();
+        assert!(fs::symlink_metadata(lib.join("libx.so")).unwrap().is_file());
+        assert!(fs::symlink_metadata(lib.join("out")).unwrap().is_symlink());
+        assert!(!target.join("state/run-test.sh").exists());
+    }
+
     /// Makes a real copy. Needs MOMW_NEW_TARGET, MOMW_ENGINE and MOMW_GAME.
     #[test]
     #[ignore]
@@ -1156,16 +1250,17 @@ mod tests {
         let t = Temp::new();
         // A folder, or a downloaded zip.
         let from = var("MOMW_ENGINE");
-        let program = "openmw.exe".to_string();
+        let os = crate::pack::current_platform().unwrap().os;
+        let program = crate::domain::engine_rules::exe_name("openmw", os);
         let engine = if from.is_dir() {
             EngineChoice::Folder(EngineSource { dir: from, program, managed: false })
         } else {
-            EngineChoice::Download(Download::open(&from, Os::Windows).unwrap(), program)
+            EngineChoice::Download(Download::open(&from, os).unwrap(), program)
         };
         let m = crate::locations::morrowind::inspect(&var("MOMW_GAME")).unwrap();
         let target = var("MOMW_NEW_TARGET");
         let tools = var("MOMW_TEST_PACK");
-        let p = plan(&target, &engine, &m, &tools, Os::Windows).unwrap();
+        let p = plan(&target, &engine, &m, &tools, os).unwrap();
         println!("{p:#?}");
         let folders: Vec<String> = p.folders.iter().filter(|f| f.suggested).map(|f| f.name.clone()).collect();
         let store = InstanceStore::load(t.0.join("app")).unwrap();
@@ -1177,7 +1272,7 @@ mod tests {
             morrowind: &m,
             tools: &tools,
             folders: &folders,
-            os: Os::Windows,
+            os,
             resume: true,
         };
         let inst = create(&store, &req, &AtomicBool::new(false), &mut |_| {}).unwrap();

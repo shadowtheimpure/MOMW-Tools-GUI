@@ -90,11 +90,13 @@ And on Fedora 45 (KDE) in VirtualBox, with the AppImage:
 - Sign in to Nexus, and stay signed in after closing the app or restarting.
 - Install mods, with stop and continue partway.
 - Configure the list and start the game.
+- With a Portable list: create it from the OpenMW download, install a small list with stop and continue, configure it and prepare walking paths, play and save. Then move the folder, start the game with `play.sh`, load the save, find the folder again in the app, and configure again.
 
 Dolphin, the file manager, showed a general icon for the AppImage there. The app itself showed its own icon.
 
 Tested only by Claude:
 
+- Portable lists, on Ubuntu 24.04 (WSL): create one from a download and from a folder, configure the Starter Pack, move the folder, and start the game to its main menu. The graphics driver's cache and a small umo icon are the only files found outside it.
 - The (fake) Nexus key is saved in GNOME Keyring, also when no wallet exists yet. The app starts KWallet itself and uses it directly. Versions 5 and 6 were tested with a pretend KWallet. KeePassXC and other keyrings that support Secret Service should work, but haven't been tested.
 - Nexus links for Free accounts: your own link setting is put back afterwards.
 
@@ -103,5 +105,6 @@ Tested only by Claude:
 - Updating a list to a newer version, including with mods turned off or your own mods added
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files
+- Portable lists on Linux: other distros, moving to another computer, and drives such as exFAT
 - Linux distros and desktops not listed above
 - Everything on macOS

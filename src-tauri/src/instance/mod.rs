@@ -342,6 +342,19 @@ fn read_record(root: &Path) -> Result<InstanceRecord, String> {
     Ok(record)
 }
 
+/// The tools and OpenMW in a Portable folder only run on the system it was
+/// made on.
+fn wrong_system(program: &str, windows: bool) -> Result<(), String> {
+    match (program.to_lowercase().ends_with(".exe"), windows) {
+        (true, false) => Err("This portable folder was made on Windows. It only works there.".into()),
+        (false, true) => {
+            Err("This portable folder wasn't made on Windows. It only works on the system it was made on."
+                .into())
+        }
+        _ => Ok(()),
+    }
+}
+
 fn write_record(root: &Path, record: &InstanceRecord) -> Result<(), String> {
     let json = serde_json::to_vec_pretty(record).map_err(|e| e.to_string())?;
     write_atomic(&root.join(RECORD_FILE), &json)
@@ -433,6 +446,9 @@ impl InstanceStore {
             return Err("Choose a full folder path.".into());
         }
         let mut record = read_record(root)?;
+        if let Some(p) = &record.program {
+            wrong_system(p, cfg!(windows))?;
+        }
         let old = {
             let reg = self.registry.lock().unwrap();
             reg.portable.iter().find(|e| e.id == record.id).map(|e| e.root.clone())
@@ -474,8 +490,14 @@ impl InstanceStore {
             fs::File::options().create(true).truncate(false).write(true).open(&file)
         };
         let f = open().map_err(|e| format!("Couldn't open {}: {e}", file.display()))?;
-        f.try_lock().map_err(|_| "Another copy of this app is creating a folder. Wait for it to finish.")?;
-        Ok(f)
+        // On Linux, a program that is just starting holds it for a moment.
+        for _ in 0..20 {
+            if f.try_lock().is_ok() {
+                return Ok(f);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        Err("Another copy of this app is creating a folder. Wait for it to finish.".into())
     }
 
     fn unfinished_roots(&self) -> Vec<PathBuf> {

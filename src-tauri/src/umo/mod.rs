@@ -143,6 +143,10 @@ impl Umo {
         if self.os == Os::Windows {
             cmd.env("WIN_PD_OVERRIDE_LOCAL_APPDATA", &self.downloads);
         }
+        if self.os == Os::Linux {
+            // It also keeps a second cache in the user's folders.
+            cmd.env("XDG_CACHE_HOME", self.dir.join("cache"));
+        }
         Ok(cmd)
     }
 }

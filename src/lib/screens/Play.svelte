@@ -234,7 +234,9 @@
     {#if portable && info?.launcher}
       <div class="card">
         <h2>Play without this app</h2>
-        <p class="muted">Open this file to start the game. It still works after you move the folder.</p>
+        <p class="muted">{info.launcher.endsWith(".sh")
+            ? "Run this file to start the game. If it opens as text, right-click it and choose to run it as a program. It still works after you move the folder."
+            : "Open this file to start the game. It still works after you move the folder."}</p>
         <div class="mono path">{info.launcher}</div>
         <button class="gap" onclick={() => show(info!.launcher!)}>Show the file</button>
       </div>

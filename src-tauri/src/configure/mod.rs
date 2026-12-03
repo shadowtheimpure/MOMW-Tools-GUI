@@ -207,6 +207,15 @@ fn command(req: &Request<'_>, toml: &Path, temp: &Path, extra: &[&str]) -> Comma
     cmd.arg("--morrowind-ini").arg(&p.morrowind_ini);
     cmd.arg("--morrowind-datafiles").arg(&p.data_files);
     if req.inst.root.is_some() {
+        if cfg!(target_os = "linux") {
+            // Lumenaire would keep its settings in the user's folders.
+            let home = p.state.join("home");
+            for (name, dir) in
+                [("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"), ("XDG_CACHE_HOME", "cache")]
+            {
+                cmd.env(name, home.join(dir));
+            }
+        }
         cmd.arg("--portable-dir").arg(&p.config);
     } else {
         cmd.arg("--openmw-cfg-out").arg(p.config.join("openmw.cfg"));

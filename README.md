@@ -31,8 +31,8 @@ What has been tested, and what hasn't, is in the [testing details](docs/TESTING.
 - **Standard** uses the OpenMW and Morrowind you already have.
   - Have several Standard lists. The app shows which one is active, and Configure switches between them.
 - **Portable** keeps OpenMW, Morrowind, the tools, mods, settings and saves in one folder.
-  - Move the folder to another drive, or copy it to another Windows PC.
-  - Start the game without this app, using `Play.cmd`.
+  - Move the folder to another drive, or copy it to another computer with the same system (Windows or Linux).
+  - Start the game without this app, using `Play.cmd` on Windows or `play.sh` on Linux.
 
 ### Installing mods
 
@@ -69,7 +69,7 @@ What has been tested, and what hasn't, is in the [testing details](docs/TESTING.
 
 ## Linux notes
 
-Linux doesn't support the Flatpak version of OpenMW. The first Linux version won't offer Portable lists.
+Linux doesn't support the Flatpak version of OpenMW. Portable lists on Linux have been tested on Fedora 45 KDE, but not on an exFAT drive.
 
 The AppImage needs a Linux version from about spring 2024 or later (glibc 2.39).
 

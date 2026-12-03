@@ -210,6 +210,8 @@ struct Ctx<'a, 'b> {
     stats: ExtractStats,
     progress: &'a mut ProgressFn<'b>,
     cancel: &'a AtomicBool,
+    /// Links this drive can't hold: the file, and what it points to.
+    copies: Vec<(PathBuf, PathBuf)>,
 }
 
 impl Ctx<'_, '_> {
@@ -276,7 +278,11 @@ impl Ctx<'_, '_> {
                 fs::create_dir_all(parent).map_err(|e| io_err("create folder", parent, e))?;
             }
             let _ = fs::remove_file(target);
-            std::os::unix::fs::symlink(link_to, target).map_err(|e| io_err("create link", target, e))?;
+            if std::os::unix::fs::symlink(link_to, target).is_err() {
+                // Such as on exFAT. Its file may not be extracted yet.
+                let from = target.parent().unwrap_or(target).join(link_to);
+                self.copies.push((target.to_path_buf(), from));
+            }
             self.stats.files += 1;
         }
         #[cfg(not(unix))]
@@ -324,13 +330,39 @@ pub fn extract(
         stats: ExtractStats { files: 0, bytes: 0, skipped: 0 },
         progress,
         cancel,
+        copies: vec![],
     };
     match format {
         Format::Zip => extract_zip(path, &mut ctx)?,
         Format::TarGz => extract_tar_gz(path, &mut ctx)?,
     }
+    make_copies(std::mem::take(&mut ctx.copies), cancel)?;
     ctx.stats.bytes = ctx.done;
     Ok(ctx.stats)
+}
+
+/// A copy instead of each link. A link may point to another link, so this goes
+/// round until nothing is left.
+fn make_copies(mut left: Vec<(PathBuf, PathBuf)>, cancel: &AtomicBool) -> Result<(), String> {
+    while !left.is_empty() {
+        let before = left.len();
+        let mut later = vec![];
+        for (to, from) in left {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(CANCELLED.into());
+            }
+            if from.is_file() {
+                fs::copy(&from, &to).map_err(|e| io_err("create", &to, e))?;
+            } else {
+                later.push((to, from));
+            }
+        }
+        if later.len() == before {
+            return Err(format!("Couldn't create link {}.", later[0].0.display()));
+        }
+        left = later;
+    }
+    Ok(())
 }
 
 fn extract_zip(path: &Path, ctx: &mut Ctx<'_, '_>) -> Result<(), String> {
@@ -381,6 +413,20 @@ fn extract_tar_gz(path: &Path, ctx: &mut Ctx<'_, '_>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drives_without_links_get_copies() {
+        let dir = std::env::temp_dir().join(format!("momw-gui-links-{}", crate::instance::new_id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("libx.so.1.2"), "library").unwrap();
+        let pair = |to: &str, from: &str| (dir.join(to), dir.join(from));
+        let go = AtomicBool::new(false);
+        // The first one points to a link that is made after it.
+        make_copies(vec![pair("libx.so", "libx.so.1"), pair("libx.so.1", "libx.so.1.2")], &go).unwrap();
+        assert_eq!(fs::read_to_string(dir.join("libx.so")).unwrap(), "library");
+        assert!(make_copies(vec![pair("a", "b"), pair("b", "a")], &go).is_err());
+        let _ = fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn utf16_version_file_is_not_a_broken_download() {
