@@ -99,7 +99,7 @@
         Help
       </button>
     </nav>
-    <div class="foot muted small">v0.1.0 · not affiliated with Modding-OpenMW.com</div>
+    <div class="foot muted small">v0.10.0 · not affiliated with Modding-OpenMW.com</div>
   </aside>
 
   <main>
