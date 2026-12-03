@@ -87,11 +87,11 @@ fn imports_zip_and_never_replaces_an_earlier_import() {
     let z = t.0.join("My Fork.zip");
     zip_of(&z, &["wrap/openmw.exe", "wrap/openmw.cfg", "wrap/resources/version", "outside.txt"]);
     let s = store(&t);
-    let first = s.import_engine(&z, &mut |_| {}).unwrap();
+    let first = s.import_engine(&z, Path::new(""), &mut |_| {}).unwrap();
     let e = &first.engines[0];
     assert!(e.managed && e.dir.join("openmw.exe").is_file() && !e.dir.join("outside.txt").exists());
     assert_eq!((e.name.as_str(), e.version.as_deref()), ("My Fork", Some("0.52.0")));
-    let second = s.import_engine(&z, &mut |_| {}).unwrap();
+    let second = s.import_engine(&z, Path::new(""), &mut |_| {}).unwrap();
     assert_eq!(second.engines.len(), 2);
     assert_ne!(second.engines[0].dir, second.engines[1].dir);
     // Saved, and still there after a restart.
@@ -107,7 +107,7 @@ fn bad_archives_get_clear_messages() {
     let try_zip = |files: &[&str]| {
         let z = t.0.join("x.zip");
         zip_of(&z, files);
-        s.import_engine(&z, &mut |_| {}).unwrap_err()
+        s.import_engine(&z, Path::new(""), &mut |_| {}).unwrap_err()
     };
     assert!(try_zip(&["a/openmw", "a/openmw.cfg", "a/resources/version"]).contains("Linux version"));
     assert!(try_zip(&["openmw/CMakeLists.txt", "openmw/apps/main.cpp"]).contains("source code"));
@@ -117,7 +117,7 @@ fn bad_archives_get_clear_messages() {
     let two = ["a/openmw.exe", "a/resources/version", "b/openmw.exe", "b/resources/version"];
     assert!(try_zip(&two).contains("more than one"));
     assert!(s
-        .import_engine(&t.0.join("OpenMW-0.51.0-Windows-x64.exe"), &mut |_| {})
+        .import_engine(&t.0.join("OpenMW.msi"), Path::new(""), &mut |_| {})
         .unwrap_err()
         .contains("installer"));
     assert!(s.snapshot().engines.is_empty());
@@ -184,6 +184,7 @@ fn this_pc() {
     println!("{:#?}", engine::find(&home, &home.join("Documents/My Games/OpenMW"), Os::Windows));
 }
 
+/// Installers also need `MOMW_TEST_7Z`.
 /// `MOMW_TEST_ARCHIVE=<file> cargo test real_archive -- --ignored --nocapture`
 #[test]
 #[ignore]
@@ -192,7 +193,8 @@ fn real_archive() {
     let platform = crate::pack::current_platform().unwrap();
     let s = LocationStore::load(t.0.join("app"), platform.os);
     let file = PathBuf::from(std::env::var("MOMW_TEST_ARCHIVE").expect("set MOMW_TEST_ARCHIVE"));
-    let l = s.import_engine(&file, &mut |_| {}).unwrap();
+    let tool = PathBuf::from(std::env::var("MOMW_TEST_7Z").unwrap_or_default());
+    let l = s.import_engine(&file, &tool, &mut |p| println!("{p:?}")).unwrap();
     println!("{:#?}", l.engines);
     assert!(l.engines[0].dir.join("resources/vfs").is_dir());
 }

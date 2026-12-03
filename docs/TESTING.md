@@ -12,6 +12,7 @@ shadowtheimpure has tested everything here in the real app on Windows, unless a 
 - Sign in to Nexus Mods on its website, with a Premium or a Free account. The key is kept in Windows' password storage, never in a mod list's folder.
 - Choose a mod list, then review your choices before anything is created.
 - Use OpenMW from a folder or a zip file.
+- Use OpenMW from its Windows installer, without running it (tested only by Claude, with the 0.51.0 installer; the game hasn't been started from it).
 - Continue a setup that was stopped partway.
 
 ### Two kinds of mod list

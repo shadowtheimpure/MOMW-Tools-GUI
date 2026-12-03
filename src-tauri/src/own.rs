@@ -316,7 +316,7 @@ fn add_from(
 }
 
 /// The files, if nothing in the archive could end up somewhere else.
-fn safe_files(list: &[RawEntry]) -> Result<Vec<(String, u64)>, String> {
+pub(crate) fn safe_files(list: &[RawEntry]) -> Result<Vec<(String, u64)>, String> {
     let mut files = vec![];
     for e in list {
         let path = normalize_entry_path(&e.path)
@@ -332,7 +332,7 @@ fn safe_files(list: &[RawEntry]) -> Result<Vec<(String, u64)>, String> {
     Ok(files)
 }
 
-fn only_plain_files(dir: &Path, expected: u64) -> Result<(), String> {
+pub(crate) fn only_plain_files(dir: &Path, expected: u64) -> Result<(), String> {
     fn look(dir: &Path, total: &mut u64) -> Result<(), String> {
         let err = |e: std::io::Error| format!("Couldn't read {}: {e}.", dir.display());
         for e in fs::read_dir(dir).map_err(err)? {

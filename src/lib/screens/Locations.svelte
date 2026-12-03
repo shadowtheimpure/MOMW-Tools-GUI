@@ -18,7 +18,7 @@
   let locations = $state<Locations | null>(null);
   let { next }: { next: () => void } = $props();
 
-  // For a portable mod list, a zip is extracted when its folder is created.
+  // For a portable mod list, a download is unpacked when its folder is created.
   let intoPortable = $derived(setup.mode === "portable" && !!setup.list && !!target());
   let openmwReady = $derived(intoPortable && setup.download ? true : !!locations?.engine);
 
@@ -126,7 +126,7 @@
       defaultPath,
       title: "Select the OpenMW file you downloaded",
       filters: [
-        { name: "OpenMW download", extensions: ["zip", "gz", "tgz"] },
+        { name: "OpenMW download", extensions: ["exe", "zip", "gz", "tgz"] },
         { name: "All files", extensions: ["*"] },
       ],
     });
@@ -228,7 +228,7 @@
         <div><button onclick={() => (setup.download = null)}>Use a saved OpenMW instead</button></div>
       </div>
     {:else if intoPortable}
-      <p>Select a zip file to extract it straight into your portable folder, or choose a folder to copy from.</p>
+      <p>Select the file you downloaded to unpack it straight into your portable folder, or choose a folder to copy from.</p>
     {/if}
     {#if checkingZip}<p class="muted">Checking the file…</p>{/if}
 
@@ -318,12 +318,12 @@
       >
         Select folder…
       </button>
-      <button disabled={importing || checkingZip} onclick={pickArchive}>Select zip file…</button>
+      <button disabled={importing || checkingZip} onclick={pickArchive}>Select downloaded file…</button>
     </div>
     <p class="muted small">
-      Select a folder if OpenMW is already installed. Select a .zip or .tar.gz file and the app will extract it
+      Select a folder if OpenMW is already installed. Select the file you downloaded (.exe, .zip or .tar.gz) and the app will unpack it
       {intoPortable ? "into your portable folder" : "for you"}.
-      Only use files from people you trust.
+      The app doesn't run the .exe installer, it only takes OpenMW out of it. Only use files from people you trust.
     </p>
   </div>
 

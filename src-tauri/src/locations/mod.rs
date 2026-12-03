@@ -198,11 +198,13 @@ impl LocationStore {
         self.0.cancel.store(true, Ordering::SeqCst);
     }
 
-    /// Check an archive, extract it into the app's folder, and use it. The
+    /// Check an archive or installer (opened with `tool`, which is 7-Zip),
+    /// extract it into the app's folder, and use it. The
     /// archive itself is never changed.
     pub fn import_engine(
         &self,
         file: &Path,
+        tool: &Path,
         on_progress: &mut dyn FnMut(ImportProgress),
     ) -> Result<Locations, String> {
         if self.0.busy.swap(true, Ordering::SeqCst) {
@@ -212,7 +214,7 @@ impl LocationStore {
         self.0.cancel.store(false, Ordering::SeqCst);
 
         let file_name = download::file_name(file);
-        let download = Download::open(file, self.0.os)?;
+        let download = Download::open(file, self.0.os, tool)?;
 
         let engines = self.0.data_dir.join("engines");
         let tmp = engines.join(format!(".incoming-{}", new_id()));
@@ -251,7 +253,8 @@ impl LocationStore {
 /// Archive name without its ending, safe to use as a folder name.
 fn folder_name(file_name: &str) -> String {
     let lower = file_name.to_lowercase();
-    let cut = [".tar.gz", ".tgz", ".zip"].iter().find(|e| lower.ends_with(**e)).map_or(0, |e| e.len());
+    let cut =
+        [".tar.gz", ".tgz", ".zip", ".exe"].iter().find(|e| lower.ends_with(**e)).map_or(0, |e| e.len());
     let stem = file_name.get(..file_name.len() - cut).unwrap_or(file_name);
     let safe: String = stem
         .chars()

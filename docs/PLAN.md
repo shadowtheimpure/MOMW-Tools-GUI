@@ -271,10 +271,10 @@ Each installed modlist is an **instance**. The app keeps one record per instance
 ### 4.7 Locations screen (built 2026-12-02)
 
 - Finds Morrowind (GOG, Steam, registry, common folders) and OpenMW (installer entries, common folders, and the folder MOMW Configurator already uses). The user can always select a folder instead.
-- OpenMW can be an existing folder, or a `.zip`/`.tar.gz` the app checks and extracts into its own `engines` folder. Archives are checked for unsafe paths, size, wrong OS and source code before extraction. The selected program is never run.
+- OpenMW can be an existing folder, or a `.zip`/`.tar.gz` the app checks and extracts into its own `engines` folder. Archives are checked for unsafe paths, size, wrong OS and source code before extraction. The selected program is never run. On Windows it can also be the official NSIS installer, which the Tools Pack's 7-Zip unpacks (`pack/sevenzip.rs`). The installer is never run. Its file list is checked first, its size is measured without writing anything (its list doesn't give sizes), and its own parts (`$PLUGINSDIR`, `Uninstall.exe`) are left out.
 - Forks are accepted: a folder counts if it has a likely game program plus OpenMW's `resources`/`openmw.cfg`. If several programs fit, the user picks one. The choice is saved in `locations.json`, and instance records have a `program` field for it.
 - OpenMW 0.51.0 release files: Windows `.exe` installer, macOS `.dmg`, Linux `.tar.gz`. There is no official Windows release zip; development builds are zips. The per-platform directions say this.
-- Not supported: Flatpak, AppImage, and extracting `.7z`, `.rar`, `.xz` or `.dmg`.
+- Not supported: Flatpak, AppImage, and other kinds of installer (`.msi`), and extracting `.7z`, `.rar`, `.xz` or `.dmg`.
 - Confirmed by the user in the real app on Windows (2026-12-02): Tools Pack import, the Locations screen, and importing an OpenMW zip.
 - Not tested: macOS, Linux, and a real fork (unless the zip the user imported was one).
 

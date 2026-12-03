@@ -23,7 +23,7 @@ What has been tested, and what hasn't, is in the [testing details](docs/TESTING.
 - Add the MOMW Tools Pack from a downloaded file. The app checks the file first, and then checks that the tools start.
 - Sign in to Nexus Mods on its website, with a Premium or a Free account. The key is kept in your system's password storage, never in a mod list's folder.
 - Choose a mod list, then review your choices before anything is created.
-- Use OpenMW from a folder or a zip file.
+- Use OpenMW from a folder, a zip file, or its Windows installer. The app unpacks the installer without running it.
 - Continue a setup that was stopped partway.
 
 ### Two kinds of mod list

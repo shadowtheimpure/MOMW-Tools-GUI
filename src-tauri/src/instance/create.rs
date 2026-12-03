@@ -1105,7 +1105,7 @@ mod tests {
             z.write_all(text.as_bytes()).unwrap();
         }
         z.finish().unwrap();
-        Download::open(&file, Os::Windows).unwrap()
+        Download::open(&file, Os::Windows, Path::new("")).unwrap()
     }
 
     fn run_download(t: &Temp, target: &Path, cfg: &str, cancel: bool) -> Result<Instance, String> {
@@ -1252,10 +1252,14 @@ mod tests {
         let from = var("MOMW_ENGINE");
         let os = crate::pack::current_platform().unwrap().os;
         let program = crate::domain::engine_rules::exe_name("openmw", os);
+        let exe_7z = crate::domain::engine_rules::exe_name("7zmo", os);
         let engine = if from.is_dir() {
             EngineChoice::Folder(EngineSource { dir: from, program, managed: false })
         } else {
-            EngineChoice::Download(Download::open(&from, os).unwrap(), program)
+            EngineChoice::Download(
+                Download::open(&from, os, &var("MOMW_TEST_PACK").join(exe_7z)).unwrap(),
+                program,
+            )
         };
         let m = crate::locations::morrowind::inspect(&var("MOMW_GAME")).unwrap();
         let target = var("MOMW_NEW_TARGET");

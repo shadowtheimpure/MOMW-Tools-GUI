@@ -185,7 +185,7 @@ fn find_root(files: &[(String, u64)], os: Os) -> Vec<String> {
 pub fn unsupported_file_help(file_name: &str) -> Option<&'static str> {
     let n = file_name.to_lowercase();
     Some(if n.ends_with(".exe") || n.ends_with(".msi") {
-        "This is an installer. Run it first, then use \"Select folder\" to choose where it installed OpenMW."
+        "The app can't open this kind of installer. Run it yourself, then use \"Select folder\" to choose where it installed OpenMW."
     } else if n.ends_with(".dmg") {
         "Open this file, drag OpenMW to your Applications folder, then use \"Select folder\" to choose it."
     } else if n.ends_with(".7z") || n.ends_with(".rar") || n.ends_with(".xz") {
@@ -204,9 +204,9 @@ pub fn download_steps(p: &Platform) -> Vec<String> {
         Os::Windows => s(&[
             "On the download page, choose the latest release, then \"Download from GitHub\".",
             "Scroll to the list of files and download the one ending in \"Windows-x64.exe\".",
-            "Run that installer. Choose a folder outside Program Files, such as C:\\Games\\OpenMW.",
-            "Come back here and use \"Select folder\" to choose that folder.",
-            "If you downloaded a .zip instead, such as a development build or a fork, use \"Select zip file\".",
+            "Come back here and use \"Select downloaded file\" to choose it. You don't need to run it: the app unpacks OpenMW from it.",
+            "You can choose a .zip the same way, such as a development build or a fork.",
+            "If you have already installed OpenMW, use \"Select folder\" instead.",
         ]),
         Os::MacOs => vec![
             "On the download page, choose the latest release, then \"Download from GitHub\".".into(),
@@ -216,12 +216,12 @@ pub fn download_steps(p: &Platform) -> Vec<String> {
             ),
             "Open it and drag OpenMW to your Applications folder.".into(),
             "Come back here and use \"Select folder\" to choose OpenMW.".into(),
-            "If you downloaded a .zip instead, use \"Select zip file\".".into(),
+            "If you downloaded a .zip instead, use \"Select downloaded file\".".into(),
         ],
         Os::Linux => s(&[
             "On the download page, choose the latest release, then \"Download from GitHub\".",
             "Scroll to the list of files and download the one ending in \"Linux-64Bit.tar.gz\" (not the one with \"debug\").",
-            "Come back here and use \"Select zip file\" to choose it. You don't need to extract it.",
+            "Come back here and use \"Select downloaded file\" to choose it. You don't need to extract it.",
             "Don't use the Flatpak version. The mod list tools don't support it.",
         ]),
     }

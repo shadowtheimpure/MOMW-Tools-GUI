@@ -346,11 +346,13 @@ pub fn forget_engine(store: State<'_, LocationStore>, id: String) -> Result<Loca
 pub async fn import_engine(
     app: AppHandle,
     store: State<'_, LocationStore>,
+    packs: State<'_, PackStore>,
     path: String,
 ) -> Result<Locations, String> {
     let store = store.inner().clone();
+    let tool = seven_zip(&packs);
     blocking(move || {
-        store.import_engine(&PathBuf::from(path), &mut |p| {
+        store.import_engine(&PathBuf::from(path), &tool, &mut |p| {
             let _ = app.emit("engine-import-progress", p);
         })
     })
@@ -1005,15 +1007,25 @@ pub async fn open_portable(instances: State<'_, Instances>, path: String) -> Res
 }
 
 /// A download to extract, if one was picked; otherwise the saved OpenMW.
+/// The Tools Pack's 7-Zip. Empty without a Tools Pack.
+fn seven_zip(packs: &PackStore) -> PathBuf {
+    let spec = packs.platform.tool_layout().into_iter().find(|s| s.role == ToolRole::SevenZip);
+    match (packs.current(), spec) {
+        (Some(pack), Some(spec)) => spec.rel_path.split('/').fold(pack.dir, |acc, c| acc.join(c)),
+        _ => PathBuf::new(),
+    }
+}
+
 fn portable_sources(
     locations: &LocationStore,
+    seven_zip: &std::path::Path,
     download: Option<(String, String)>,
 ) -> Result<(EngineChoice, Morrowind), String> {
     let Some((file, program)) = download else {
         let (engine, game) = copy_sources(locations)?;
         return Ok((EngineChoice::Folder(engine), game));
     };
-    let d = Download::open(&PathBuf::from(file), locations.os())?;
+    let d = Download::open(&PathBuf::from(file), locations.os(), seven_zip)?;
     Ok((EngineChoice::Download(d, program), saved_morrowind(locations)?))
 }
 
@@ -1148,10 +1160,12 @@ fn install(
 #[tauri::command]
 pub async fn inspect_engine_download(
     locations: State<'_, LocationStore>,
+    packs: State<'_, PackStore>,
     path: String,
 ) -> Result<DownloadInfo, String> {
     let os = locations.os();
-    blocking(move || Ok(Download::open(&PathBuf::from(path), os)?.info())).await
+    let tool = seven_zip(&packs);
+    blocking(move || Ok(Download::open(&PathBuf::from(path), os, &tool)?.info())).await
 }
 
 #[tauri::command]
@@ -1218,8 +1232,9 @@ pub async fn plan_portable(
     portable_allowed()?;
     let locations = locations.inner().clone();
     let tools = packs.current().ok_or("Add the Tools Pack first.")?.dir;
+    let seven_zip = seven_zip(&packs);
     blocking(move || {
-        let (engine, game) = portable_sources(&locations, download)?;
+        let (engine, game) = portable_sources(&locations, &seven_zip, download)?;
         create::plan(&PathBuf::from(path), &engine, &game, &tools, locations.os())
     })
     .await
@@ -1243,6 +1258,7 @@ pub async fn create_portable(
     let i = instances.inner().clone();
     let locations = locations.inner().clone();
     let tools = packs.current().ok_or("Add the Tools Pack first.")?.dir;
+    let seven_zip = seven_zip(&packs);
     if i.busy.swap(true, Ordering::SeqCst) {
         return Err("A copy is already running.".into());
     }
@@ -1253,7 +1269,7 @@ pub async fn create_portable(
         if !lists::is_slug(&mod_list) {
             return Err("Choose a mod list first.".into());
         }
-        let (engine, game) = portable_sources(&locations, download)?;
+        let (engine, game) = portable_sources(&locations, &seven_zip, download)?;
         let req = create::Request {
             target: &PathBuf::from(path),
             name: &name,
