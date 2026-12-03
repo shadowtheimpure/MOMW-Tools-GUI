@@ -534,3 +534,12 @@ Because the project is standalone (D5), every pack update could change tool beha
 - Fixed: choices about mods that left the list or were renamed stopped working without a word. Configure now names them (`Plan::outdated`), and saving Choose mods no longer asks for Install because of them.
 - New: if Configure fails and the site has a newer version, it says to update first. Configure uses the newest version of the list. Not tested: this message.
 - Tested: 131 unit tests on Windows (the pretend updates run only there), 117 on Linux; real umo 0.11.4 on a copy of real records with one extra mod put in (26 in the records, 25 counted). How umo behaves in an update was read in its current source code, which may be newer than 0.11.4. Not tested: a real update, and the new messages in the app.
+
+**Updating the app itself (2026-12-03):**
+- User decision: compare the installed version with the newest one on the repository, and offer it with "Update and restart", "Not now", and "Don't remind me about this version". The repository is public now, which this needs.
+- `appupdate.rs`: reads GitHub's list of releases (its "latest" address leaves out pre-releases, and all releases are that). Compares plain versions only. Nothing is sent but a generic User-Agent. The check is on at first and can be turned off in Settings, where "Check now" also shows a version the user didn't want to hear about.
+- The file for Windows (zip) or Linux (AppImage) must have the size and SHA-256 GitHub gives, come over HTTPS from this repository, and be a program. Without a SHA-256 the app only offers the page. There is no signature of our own, so this trusts GitHub and the GitHub account.
+- The app's file keeps its name and place. The old one is kept as `.<name>.momw-old` and deleted once the new version has started. Refused while mods are being changed or a game runs. If the folder can't be written, on macOS, or in a development build, the app only offers the page.
+- File names of releases are now part of how this works: `MOMW-Tools-GUI-<version>-windows-x64.zip` with `MOMW Tools GUI.exe` in it, `MOMW-Tools-GUI-<version>-x86_64.AppImage`, and the tag `v<version>`.
+- The version shown at the bottom left now comes from the app itself.
+- Tested: 137 unit tests on Windows, 122 on Linux; the real 0.10.1 release was downloaded and put in place in a test folder on both; the window with pretend data. Not tested: the whole update in the real app, and the restart. That needs two versions that both have it.

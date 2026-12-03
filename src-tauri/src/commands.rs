@@ -9,6 +9,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::appupdate;
 use crate::configure::{self, backup};
 use crate::domain::engine_rules::{download_steps, OPENMW_DOWNLOADS};
 use crate::domain::platform::ToolRole;
@@ -85,6 +86,73 @@ pub async fn get_settings(app: AppHandle) -> Result<Settings, String> {
 pub async fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     let dir = data_dir(&app)?;
     blocking(move || settings::save(&dir, &settings)).await
+}
+
+/// A newer version of this app, if there is one. `asked`: the user asked, so
+/// also one they didn't want to be reminded of.
+#[tauri::command]
+pub async fn check_app_update(
+    app: AppHandle,
+    packs: State<'_, PackStore>,
+    asked: bool,
+) -> Result<Option<appupdate::Offer>, String> {
+    let (dir, os) = (data_dir(&app)?, packs.platform.os);
+    let current = app.package_info().version.to_string();
+    blocking(move || {
+        let found = appupdate::check(&appupdate::Source::default(), &current, os)?;
+        let found = found.filter(|r| asked || appupdate::skipped(&dir).as_ref() != Some(&r.version));
+        Ok(found.map(|r| appupdate::offer(&r, &current, os)))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn skip_app_update(app: AppHandle, version: String) -> Result<(), String> {
+    let dir = data_dir(&app)?;
+    blocking(move || appupdate::skip(&dir, &version)).await
+}
+
+#[tauri::command]
+pub fn stop_app_update(update: State<'_, appupdate::AppUpdate>) {
+    update.stop.store(true, Ordering::SeqCst);
+}
+
+/// Replaces the app's file and starts the new version. Only the version the
+/// user agreed to. Emits `app-update-progress`.
+#[tauri::command]
+pub async fn install_app_update(
+    app: AppHandle,
+    jobs: State<'_, Jobs>,
+    games: State<'_, Games>,
+    packs: State<'_, PackStore>,
+    version: String,
+) -> Result<(), String> {
+    if games.snapshot().running {
+        return Err("The game is running. Close it first.".into());
+    }
+    let (jobs, os) = (jobs.inner().clone(), packs.platform.os);
+    let current = app.package_info().version.to_string();
+    blocking(move || {
+        let _running = jobs.start("", Kind::Cleanup)?;
+        let state = app.state::<appupdate::AppUpdate>();
+        state.stop.store(false, Ordering::SeqCst);
+        let source = appupdate::Source::default();
+        let release = appupdate::check(&source, &current, os)?.filter(|r| r.version == version);
+        let release = release.ok_or("Another version has come out meanwhile. Check again in Settings.")?;
+        let file = release.file.ok_or("This version has no file for your system.")?;
+        let target = appupdate::target(os)?;
+        let mut last = None::<std::time::Instant>;
+        appupdate::install(&source, &file, os, &target, &state.stop, &mut |done, total| {
+            if done == total || last.is_none_or(|t| t.elapsed().as_millis() >= 200) {
+                last = Some(std::time::Instant::now());
+                let _ = app.emit("app-update-progress", (done, total));
+            }
+        })?;
+        *state.restart.lock().unwrap() = Some(target);
+        app.exit(0);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]

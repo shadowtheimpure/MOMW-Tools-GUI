@@ -128,6 +128,13 @@
       <p>An update leaves your turned-off mods off and keeps your own mods. The app can't go back to the older mods.</p>
     </div>
     <div class="card">
+      <h2>Updating this app</h2>
+      <p>
+        The app tells you when a new version of itself is out. You can update, say "Not now" to be asked again next time,
+        or say not to remind you about that version. You can also check in Settings, or turn the check off there.
+      </p>
+    </div>
+    <div class="card">
       <h2>Your own mods</h2>
       <ul>
         <li>Add mod files… and Add folders… can take several at once. They open .zip, .7z, .rar and .tar.gz files.</li>

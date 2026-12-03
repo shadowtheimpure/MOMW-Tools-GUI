@@ -31,6 +31,18 @@ export interface InstalledPack {
 export interface Settings {
   defaultFolder: string | null;
   checkOnStart: boolean;
+  /** Look for a new version of this app when it opens. */
+  checkAppOnStart: boolean;
+}
+
+/** A newer version of this app. */
+export interface AppOffer {
+  version: string;
+  current: string;
+  page: string;
+  bytes: number;
+  /** Why the app can't update itself, if so. */
+  byHand: string | null;
 }
 
 export interface AppInfo {
@@ -425,6 +437,10 @@ export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   getAppInfo: () => invoke<AppInfo>("get_app_info"),
+  checkAppUpdate: (asked: boolean) => invoke<AppOffer | null>("check_app_update", { asked }),
+  skipAppUpdate: (version: string) => invoke<void>("skip_app_update", { version }),
+  installAppUpdate: (version: string) => invoke<void>("install_app_update", { version }),
+  stopAppUpdate: () => invoke<void>("stop_app_update"),
   getPackStatus: () => invoke<PackStatus>("get_pack_status"),
   findDownloadedPack: () => invoke<FoundArchive | null>("find_downloaded_pack"),
   getDownloadsDir: () => invoke<string | null>("get_downloads_dir"),

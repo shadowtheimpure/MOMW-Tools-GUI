@@ -65,6 +65,7 @@ What has been tested, and what hasn't, is in the [testing details](docs/TESTING.
 - Remove a list from the app without deleting its files.
 - Delete downloaded files to free space.
 - Choose a default folder for new lists, and check for updates when the app opens.
+- Be told about new versions of this app, and update it from inside the app.
 - Read the built-in help without the internet.
 
 ## Linux notes

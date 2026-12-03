@@ -100,8 +100,18 @@ Tested only by Claude:
 - The (fake) Nexus key is saved in GNOME Keyring, also when no wallet exists yet. The app starts KWallet itself and uses it directly. Versions 5 and 6 were tested with a pretend KWallet. KeePassXC and other keyrings that support Secret Service should work, but haven't been tested.
 - Nexus links for Free accounts: your own link setting is put back afterwards.
 
+## Updating this app
+
+Tested only by Claude:
+
+- Find the newest version on GitHub and download it, on Windows and Linux (real releases, into a test folder).
+- Replace the app only if the download is right, and leave it alone if it is damaged, changed or stopped.
+- Replace a program that is running, on Windows.
+- The update window and its choices, with pretend data.
+
 ## Not tested yet
 
+- Updating this app from inside the real app, and its restart
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files

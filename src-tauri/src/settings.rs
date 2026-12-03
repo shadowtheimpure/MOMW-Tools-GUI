@@ -9,13 +9,21 @@ use crate::instance::{new_id, write_atomic};
 
 const FILE: &str = "settings.json";
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     /// Where new mod lists go, unless the user picks another place.
     pub default_folder: Option<PathBuf>,
     /// Ask the site for updates when the app opens.
     pub check_on_start: bool,
+    /// Look for a new version of this app when it opens.
+    pub check_app_on_start: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Settings {
+        Settings { default_folder: None, check_on_start: false, check_app_on_start: true }
+    }
 }
 
 pub fn load(data_dir: &Path) -> Settings {
@@ -46,17 +54,21 @@ mod tests {
     fn keeps_choices_and_survives_damage() {
         let t = std::env::temp_dir().join(format!("momw-set-{}", new_id()));
         assert_eq!(load(&t), Settings::default());
-        let mut s = Settings { default_folder: Some(t.clone()), check_on_start: true };
+        let mut s =
+            Settings { default_folder: Some(t.clone()), check_on_start: true, check_app_on_start: false };
         assert!(save(&t, &s).is_err(), "not there yet");
         fs::create_dir_all(&t).unwrap();
         save(&t, &s).unwrap();
         assert_eq!(load(&t), s);
         s.default_folder = Some("relative".into());
         assert!(save(&t, &s).is_err());
-        let gone = Settings { default_folder: Some(t.join("gone")), check_on_start: false };
+        let gone = Settings { default_folder: Some(t.join("gone")), ..Default::default() };
         fs::write(t.join(FILE), serde_json::to_vec(&gone).unwrap()).unwrap();
         save(&t, &Settings { check_on_start: true, ..gone }).unwrap();
         assert!(load(&t).check_on_start);
+        // From a version before this setting.
+        fs::write(t.join(FILE), r#"{"checkOnStart":true}"#).unwrap();
+        assert!(load(&t).check_app_on_start);
         fs::write(t.join(FILE), "{").unwrap();
         assert_eq!(load(&t), Settings::default());
         assert!(fs::read_dir(&t)

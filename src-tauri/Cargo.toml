@@ -1,6 +1,6 @@
 [package]
 name = "momw-tools-gui"
-version = "0.10.1"
+version = "0.10.2"
 description = "A cross-platform GUI for installing Modding-OpenMW.com mod lists with the MOMW Tools Pack"
 edition = "2021"
 rust-version = "1.89"
@@ -25,6 +25,7 @@ flate2 = "1"
 fs4 = "1"
 uuid = { version = "1", features = ["v4"] }
 ureq = "3"
+sha2 = "0.10"
 tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 keyring = { version = "3", features = ["windows-native", "apple-native", "async-secret-service", "async-io", "crypto-rust"] }
 

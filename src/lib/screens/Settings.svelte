@@ -4,6 +4,7 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
   import { api, errorText, type AppInfo, type Settings } from "../api";
+  import { checkAppUpdate } from "../newVersion.svelte";
 
   let settings = $state<Settings | null>(null);
   let info = $state<AppInfo | null>(null);
@@ -35,6 +36,19 @@
       settings = await api.getSettings();
     } catch (e) {
       error ||= errorText(e);
+    }
+  }
+
+  let checking = $state(false);
+  async function checkNow() {
+    error = done = "";
+    checking = true;
+    try {
+      if (!(await checkAppUpdate(true))) done = "You have the newest version of this app.";
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      checking = false;
     }
   }
 
@@ -71,7 +85,7 @@
     </div>
 
     <div class="card">
-      <h2>Updates</h2>
+      <h2>Mod list updates</h2>
       <label class="tick">
         <input
           type="checkbox"
@@ -81,6 +95,22 @@
         <span>Check for mod list updates when the app opens</span>
       </label>
       <p class="muted">The app only looks. It never installs an update by itself.</p>
+    </div>
+
+    <div class="card">
+      <h2>This app</h2>
+      <label class="tick">
+        <input
+          type="checkbox"
+          checked={settings.checkAppOnStart}
+          onchange={(e) => change({ checkAppOnStart: e.currentTarget.checked })}
+        />
+        <span>Check for a new version of this app when it opens</span>
+      </label>
+      <p class="muted">
+        The app looks on GitHub, and asks before it downloads anything. New versions are test versions for now.
+      </p>
+      <button disabled={checking} onclick={checkNow}>{checking ? "Checking…" : "Check now"}</button>
     </div>
   {/if}
 

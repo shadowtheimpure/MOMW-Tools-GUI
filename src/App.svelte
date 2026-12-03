@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "./lib/api";
+  import AppUpdate from "./lib/AppUpdate.svelte";
+  import { appUpdate, checkAppUpdate } from "./lib/newVersion.svelte";
   import ChooseList from "./lib/screens/ChooseList.svelte";
   import ChooseMods from "./lib/screens/ChooseMods.svelte";
   import Configure from "./lib/screens/Configure.svelte";
@@ -42,6 +44,15 @@
       if ((await api.getSettings()).checkOnStart) await checkUpdates();
     } catch {
       // Not online, for example. The user can check on My mod lists.
+    }
+  });
+  let version = $state("");
+  onMount(async () => {
+    try {
+      version = (await api.getAppInfo()).version;
+      if ((await api.getSettings()).checkAppOnStart) await checkAppUpdate(false);
+    } catch {
+      // Not online, for example. The user can check in Settings.
     }
   });
   let steps = $derived([
@@ -99,7 +110,7 @@
         Help
       </button>
     </nav>
-    <div class="foot muted small">v0.10.1 · not affiliated with Modding-OpenMW.com</div>
+    <div class="foot muted small">{version ? `v${version} · ` : ""}not affiliated with Modding-OpenMW.com</div>
   </aside>
 
   <main>
@@ -134,6 +145,7 @@
     {/if}
   </main>
 </div>
+{#if appUpdate.offer}<AppUpdate />{/if}
 
 <style>
   .shell {

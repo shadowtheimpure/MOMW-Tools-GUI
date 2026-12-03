@@ -1,6 +1,7 @@
 //! MOMW Tools GUI: a front end for the MOMW Tools Pack.
 //! See docs/PLAN.md for the architecture.
 
+pub mod appupdate;
 mod commands;
 pub mod configure;
 pub mod domain;
@@ -41,6 +42,8 @@ pub fn run() {
                 .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
             app.manage(commands::Instances::new(instances));
             app.manage(play::Games::default());
+            app.manage(appupdate::AppUpdate::default());
+            appupdate::clean_up(platform.os);
             app.manage(install::Jobs::load(data_dir.clone()));
             app.manage(locations::LocationStore::load(data_dir.clone(), platform.os));
             app.manage(nexus::Nexus::new(
@@ -55,6 +58,10 @@ pub fn run() {
             commands::get_settings,
             commands::save_settings,
             commands::get_app_info,
+            commands::check_app_update,
+            commands::skip_app_update,
+            commands::install_app_update,
+            commands::stop_app_update,
             commands::get_pack_status,
             commands::find_downloaded_pack,
             commands::get_downloads_dir,
@@ -119,6 +126,10 @@ pub fn run() {
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 app.state::<install::Jobs>().shut_down();
+                let restart = app.state::<appupdate::AppUpdate>().restart.lock().unwrap().take();
+                if let Some(file) = restart {
+                    let _ = process::command(file).spawn();
+                }
             }
         });
 }

@@ -2302,13 +2302,14 @@ dependencies = [
 
 [[package]]
 name = "momw-tools-gui"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "flate2",
  "fs4",
  "keyring",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tar",
  "tauri",
  "tauri-build",
