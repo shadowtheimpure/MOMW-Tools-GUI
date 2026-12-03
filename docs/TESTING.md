@@ -102,7 +102,7 @@ Tested only by Claude:
 
 ## Not tested yet
 
-- Updating a list to a newer version, including with mods turned off or your own mods added
+- A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files
 - Portable lists on Linux: other distros, moving to another computer, and drives such as exFAT

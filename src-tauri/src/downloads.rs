@@ -7,12 +7,10 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::process::capture;
 use crate::umo::Umo;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,14 +67,7 @@ impl Records {
 
     /// Asks umo. Doesn't contact Nexus.
     pub fn ask(umo: &Umo, mod_list: &str) -> Option<Records> {
-        let query = |kind: &str| -> Option<Value> {
-            let mut cmd = umo.command(None).ok()?;
-            cmd.args(["cache", "query", kind, mod_list]);
-            let out = capture(cmd, Duration::from_secs(60)).ok()?;
-            let start = out.stdout.find('{')?;
-            serde_json::from_str(out.stdout[start..].trim()).ok()
-        };
-        Records::parse(&query("synced")?, &query("installed")?)
+        Records::parse(&umo.wanted(mod_list)?, &umo.records("installed", mod_list)?)
     }
 
     fn is_old(&self, name: &str, stem: &str) -> bool {

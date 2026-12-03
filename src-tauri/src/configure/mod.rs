@@ -104,7 +104,7 @@ pub fn run(jobs: &Jobs, req: &Request<'_>, changed: &mut dyn FnMut(Snapshot)) ->
     let report = finish(req.inst)?;
     let ok = report.ok();
     jobs.update(|s| s.report = Some(report));
-    Ok(match (ok, mesh) {
+    let outcome = match (ok, mesh) {
         (true, None) => Outcome { ok: true, message: "Configured.".into(), details: String::new() },
         (true, Some(m)) => Outcome {
             ok: true,
@@ -112,7 +112,14 @@ pub fn run(jobs: &Jobs, req: &Request<'_>, changed: &mut dyn FnMut(Snapshot)) ->
             details: String::new(),
         },
         (false, _) => failed("Configured, but something needs fixing. See below.".into()),
-    })
+    };
+    let mut lines = vec![outcome.message.clone()];
+    lines.extend(req.skip.map(Plan::outdated).unwrap_or_default());
+    if let Some(plan) = req.skip {
+        // Said once is enough.
+        crate::skip::forget_gone(req.inst, &plan.mods)?;
+    }
+    Ok(Outcome { message: lines.join("\n"), ..outcome })
 }
 
 fn change_mods(inst: &Instance, plan: &Plan) -> Result<(), String> {

@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use crate::domain::openmw_cfg::{comment_out, entries, AbsPath, PathStyle};
 use crate::instance::{write_atomic, Instance};
 use crate::lists::ListMod;
-use crate::own::OwnMod;
+use crate::own::{At, OwnMod};
 
 const FILE: &str = "skip.json";
 /// There while the choice isn't in the settings yet.
@@ -55,6 +55,19 @@ pub fn save(inst: &Instance, off: &Off) -> Result<(), String> {
     write_atomic(&state.join(FILE), &serde_json::to_vec_pretty(off).map_err(|e| e.to_string())?)
 }
 
+/// Drop choices about mods that are no longer on the list. The other choices
+/// stay as they are, so nothing has to run again.
+pub fn forget_gone(inst: &Instance, mods: &[ListMod]) -> Result<(), String> {
+    let mut off = load(inst);
+    let before = off.len();
+    off.retain(|k| mods.iter().any(|m| m.key() == *k));
+    if mods.is_empty() || off.len() == before {
+        return Ok(());
+    }
+    let json = serde_json::to_vec_pretty(&off).map_err(|e| e.to_string())?;
+    write_atomic(&inst.paths().state.join(FILE), &json)
+}
+
 /// What is turned off, and everything on the list to tell it apart from.
 #[derive(Debug, Clone)]
 pub struct Plan {
@@ -82,6 +95,19 @@ impl Plan {
             && !part.contains(',')
             && hits(m)
             && self.mods.iter().all(|x| !hits(x) || self.is_off(x))
+    }
+
+    /// The user's choices that no longer fit, after an update took mods off
+    /// the list or renamed them.
+    pub fn outdated(&self) -> Vec<String> {
+        let gone = |key: &str| !self.mods.iter().any(|m| m.key() == key);
+        let off = self.off.iter().filter(|k| gone(k)).map(|k| {
+            format!("You turned off {k}, but the list no longer has a mod with that name. If it was renamed, turn it off again in Choose mods.")
+        });
+        let own = self.own.iter().filter(|o| o.on && o.place.at != At::End && gone(&o.place.key)).map(|o| {
+            format!("Your mod {} was placed next to {}, which is no longer on the list. It now loads after the whole list.", o.name, o.place.key)
+        });
+        off.chain(own).collect()
     }
 
     /// For umo's `--skip`.

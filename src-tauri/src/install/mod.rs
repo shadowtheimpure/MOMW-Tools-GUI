@@ -17,12 +17,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::umo_progress::{download_bytes, is_nexus_page, parse_nexus_page, ModRow, Progress};
 use crate::instance::check::CheckReport;
+use crate::instance::{update, Instance};
 use crate::nexus::key::ApiKey;
 use crate::nxm;
-use crate::process::{capture, interrupt, Tree};
+use crate::process::{interrupt, Tree};
 use crate::skip::Plan;
 use crate::tracker::{Summary, Tracker};
-use crate::umo::Umo;
+use crate::umo::{is_finished, Umo};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -240,6 +241,43 @@ impl<'a> Report<'a> {
             (self.changed)(self.jobs.snapshot());
         }
     }
+}
+
+/// `run`, remembering with the mod list how far it got. `version`: the site's,
+/// from before the details were asked for.
+pub fn run_for(
+    inst: &Instance,
+    version: Option<String>,
+    jobs: &Jobs,
+    req: &Request<'_>,
+    changed: &mut dyn FnMut(Snapshot),
+    open_page: &mut dyn FnMut(&str),
+) -> Result<Outcome, String> {
+    let mut begun = false;
+    let mut begin = |s: &Snapshot| {
+        if req.kind == Kind::Install && s.progress.worked && !begun {
+            // If this fails, the next message tries again.
+            begun = update::begin_changes(inst).is_ok();
+        }
+    };
+    let result = run(
+        jobs,
+        req,
+        &mut |s| {
+            begin(&s);
+            changed(s);
+        },
+        open_page,
+    );
+    begin(&jobs.snapshot());
+    if result.as_ref().is_ok_and(|o| o.ok) {
+        match req.kind {
+            Kind::Details => update::note_details(inst, version)?,
+            Kind::Install => update::note_installed(inst)?,
+            Kind::Configure | Kind::Cleanup => {}
+        }
+    }
+    result
 }
 
 pub fn run(
@@ -507,13 +545,7 @@ fn take_page(file: &Path) -> Option<String> {
 
 /// umo's own records say that every mod that is on is finished.
 fn rest_is_there(req: &Request<'_>, skip: &Plan) -> bool {
-    let query = |kind: &str| -> Option<serde_json::Value> {
-        let mut cmd = req.umo.command(None).ok()?;
-        cmd.args(["cache", "query", kind, req.mod_list]);
-        let out = capture(cmd, Duration::from_secs(60)).ok()?;
-        serde_json::from_str(out.stdout[out.stdout.find('{')?..].trim()).ok()
-    };
-    match (query("synced"), query("installed")) {
+    match (req.umo.wanted(req.mod_list), req.umo.records("installed", req.mod_list)) {
         (Some(wanted), Some(there)) => all_finished(&wanted, &there, &skip.umo_names()),
         _ => false,
     }
@@ -526,22 +558,12 @@ fn all_finished(
 ) -> bool {
     let Some(wanted) = wanted.as_object().filter(|w| !w.is_empty()) else { return false };
     wanted.iter().filter(|(name, _)| !off.contains(*name)).all(|(name, files)| {
-        files.as_object().is_some_and(|f| {
-            f.keys().all(|k| {
-                let is = |what: &str| there[name][k][what].as_bool() == Some(true);
-                is("extracted") && is("actions_done")
-            })
-        })
+        files.as_object().is_some_and(|f| f.iter().all(|(k, w)| is_finished(w, &there[name][k])))
     })
 }
 
 fn read_sizes(req: &Request<'_>) -> Option<Sizes> {
-    let mut cmd = req.umo.command(None).ok()?;
-    cmd.args(["cache", "query", "synced", req.mod_list]);
-    let out = capture(cmd, Duration::from_secs(60)).ok()?;
-    let start = out.stdout.find('{')?;
-    let v: serde_json::Value = serde_json::from_str(out.stdout[start..].trim()).ok()?;
-    let raw = download_bytes(&v) as f64;
+    let raw = download_bytes(&req.umo.wanted(req.mod_list)?) as f64;
     // The same allowances umo uses.
     let download = raw * 1.2;
     (raw > 0.0).then_some(Sizes { download_bytes: download as u64, mods_bytes: (download * 1.85) as u64 })

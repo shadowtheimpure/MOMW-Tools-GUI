@@ -12,8 +12,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::process::capture;
-use crate::umo::Umo;
+use crate::umo::{is_finished, Umo};
 
 /// Speed of one file is measured over this time.
 const FILE_WINDOW: Duration = Duration::from_secs(8);
@@ -140,15 +139,8 @@ impl Tracker {
         names: HashMap<String, String>,
         off: &std::collections::HashSet<String>,
     ) -> Option<Tracker> {
-        let query = |kind: &str| -> Option<Value> {
-            let mut cmd = umo.command(None).ok()?;
-            cmd.args(["cache", "query", kind, mod_list]);
-            let out = capture(cmd, Duration::from_secs(20)).ok()?;
-            // `null` if there are no records yet.
-            serde_json::from_str(out.stdout[out.stdout.find('{')?..].trim()).ok()
-        };
-        let installed = query("installed").unwrap_or_default();
-        Tracker::new(&query("synced")?, &installed, &umo.cache_dir().join("archive-cache"), names, off)
+        let installed = umo.records("installed", mod_list).unwrap_or_default();
+        Tracker::new(&umo.wanted(mod_list)?, &installed, &umo.cache_dir().join("archive-cache"), names, off)
     }
 
     fn new(
@@ -173,7 +165,6 @@ impl Tracker {
                 };
                 let hash = g["hash"]["value"].as_str().is_some_and(|h| !h.is_empty());
                 let exact = num("size_in_bytes");
-                let is = |k: &str| installed[name][file][k].as_bool() == Some(true);
                 wants.push(Want {
                     name: name.clone(),
                     file: file.clone(),
@@ -181,7 +172,7 @@ impl Tracker {
                     size: if exact > 0 { exact } else { num("size_kb") * 1024 },
                     // umo goes by the checksum if there is one.
                     strict: exact > 0 && !hash,
-                    installed: is("extracted") && is("actions_done"),
+                    installed: is_finished(data, &installed[name][file]),
                     before: false,
                     here: 0,
                     done: false,
@@ -353,7 +344,7 @@ mod tests {
             "Cleaned": {"a": {"generic_data": {"version": "1", "size_in_bytes": 10}}},
             "TurnedOff": {"a": {}},
         });
-        let installed = serde_json::json!({"Cleaned": {"a": {"extracted": true, "actions_done": true}}});
+        let installed = serde_json::json!({"Cleaned": {"a": {"extracted": true, "actions_done": true, "generic_data": {"version": "1"}}}});
         let names = ["GoodMod", "TwoFiles", "Half", "Wrong", "Cleaned", "TurnedOff"]
             .map(|n| (n.to_string(), format!("{n}!")))
             .into();

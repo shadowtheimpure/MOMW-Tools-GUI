@@ -81,7 +81,11 @@ pub fn is_complete(inst: &Instance) -> bool {
 pub fn begin_changes(inst: &Instance) -> Result<(), String> {
     let state = inst.paths().state;
     write_atomic(&state.join(CHANGING_FILE), b"{}")?;
-    match fs::remove_file(state.join(CONFIGURED_FILE)) {
+    not_configured(inst)
+}
+
+fn not_configured(inst: &Instance) -> Result<(), String> {
+    match fs::remove_file(inst.paths().state.join(CONFIGURED_FILE)) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
         _ => Ok(()),
     }
@@ -96,7 +100,12 @@ pub fn note_details(inst: &Instance, version: Option<String>) -> Result<(), Stri
 /// Everything is installed.
 pub fn note_installed(inst: &Instance) -> Result<(), String> {
     let mut known = load(inst);
+    let before = installed(inst);
     if let Some(v) = known.details.take() {
+        // The load order may have changed, even if no mod did.
+        if before.is_some_and(|b| compare(&b, &v) != Some(Ordering::Equal)) {
+            not_configured(inst)?;
+        }
         known.installed = Some(v);
     }
     known.complete = true;

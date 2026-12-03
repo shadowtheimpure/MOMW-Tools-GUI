@@ -13,6 +13,9 @@ mod tests;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
+
+use serde_json::Value;
 
 use crate::domain::platform::{Os, Platform, ToolRole};
 use crate::instance::{write_atomic, Instance};
@@ -112,6 +115,25 @@ impl Umo {
             .any(|b| b.windows(secret.len()).any(|w| w == secret))
     }
 
+    /// umo's records of a mod list. Doesn't contact Nexus. `None` if there are
+    /// none yet.
+    pub fn records(&self, kind: &str, mod_list: &str) -> Option<Value> {
+        let mut cmd = self.command(None).ok()?;
+        cmd.args(["cache", "query", kind, mod_list]);
+        let out = process::capture(cmd, Duration::from_secs(60)).ok()?;
+        serde_json::from_str(out.stdout[out.stdout.find('{')?..].trim()).ok()
+    }
+
+    /// The files the list wants. umo keeps the details of mods that an update
+    /// took off the list, so those are left out here.
+    pub fn wanted(&self, mod_list: &str) -> Option<Value> {
+        let mut synced = self.records("synced", mod_list)?;
+        if let Some(list) = self.records("momw", mod_list) {
+            keep_listed(&mut synced, &list);
+        }
+        Some(synced)
+    }
+
     /// Write the settings, then get umo ready to start.
     pub fn command(&self, key: Option<&ApiKey>) -> Result<Command, String> {
         for f in [&self.exe, &self.tes3cmd] {
@@ -149,4 +171,19 @@ impl Umo {
         }
         Ok(cmd)
     }
+}
+
+fn keep_listed(synced: &mut Value, list: &Value) {
+    let names = list["mods_by_name"].as_object().filter(|n| !n.is_empty());
+    if let (Some(names), Some(synced)) = (names, synced.as_object_mut()) {
+        synced.retain(|name, _| names.contains_key(name));
+    }
+}
+
+/// umo's records say this file is unpacked and set up, in the version the list
+/// wants now.
+pub fn is_finished(wanted: &Value, there: &Value) -> bool {
+    let is = |what: &str| there[what].as_bool() == Some(true);
+    let version = |v: &Value| v["generic_data"]["version"].as_str().unwrap_or_default().to_string();
+    is("extracted") && is("actions_done") && version(wanted) == version(there)
 }

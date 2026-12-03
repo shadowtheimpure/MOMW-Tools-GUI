@@ -480,6 +480,8 @@ pub async fn save_mods(
             return Err("Read the warning about your saved games first.".into());
         }
         let _running = jobs.start(&id, Kind::Cleanup)?;
+        // The screen doesn't show these, so they aren't being turned on.
+        skip::forget_gone(&inst, &lists::mods(&inst.record.mod_list)?)?;
         skip::save(&inst, &off.into_iter().collect())
     })
     .await
@@ -905,7 +907,17 @@ pub fn start_configure(
                 navmesh,
                 skip: skip.as_ref(),
             };
-            configure::run(&jobs, &req, &mut changed)
+            let mut out = configure::run(&jobs, &req, &mut changed)?;
+            // The configurator always uses the newest version of the list.
+            // Not after Stop: there is nothing to explain.
+            let stopped = jobs.stop_flag().load(Ordering::SeqCst);
+            if let Some(have) = update::installed(&inst).filter(|_| !out.ok && !stopped) {
+                let latest = lists::latest().map(|(v, _)| v).unwrap_or_default();
+                if update::status(&inst, &have, &latest, true) == update::Status::Available {
+                    out.message += "\nThis mod list has a newer version, and Configure always uses the newest. On the Install screen, choose Get details and then Install. Then run Configure again.";
+                }
+            }
+            Ok(out)
         };
         let outcome: Result<Outcome, String> = go();
         let outcome =
@@ -1057,30 +1069,7 @@ fn install(
         Kind::Details => lists::latest().ok().map(|(v, _)| v),
         _ => None,
     };
-    let mut begun = false;
-    let mut begin = |s: &Snapshot| {
-        if kind == Kind::Install && s.progress.worked && !begun {
-            // If this fails, the next message tries again.
-            begun = update::begin_changes(&inst).is_ok();
-        }
-    };
-    let result = install::run(
-        jobs,
-        &req,
-        &mut |s| {
-            begin(&s);
-            changed(s);
-        },
-        open,
-    );
-    begin(&jobs.snapshot());
-    if result.as_ref().is_ok_and(|o| o.ok) {
-        match kind {
-            Kind::Details => update::note_details(&inst, version)?,
-            Kind::Install => update::note_installed(&inst)?,
-            Kind::Configure | Kind::Cleanup => {}
-        }
-    }
+    let result = install::run_for(&inst, version, jobs, &req, changed, open);
     if umo.holds(&key) {
         return Err("umo saved your Nexus key in this mod list's folder. Don't share the folder, and cancel the key on the Nexus website.".into());
     }

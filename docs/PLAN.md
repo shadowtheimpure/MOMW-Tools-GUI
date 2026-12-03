@@ -525,3 +525,12 @@ Because the project is standalone (D5), every pack update could change tool beha
 - Linux OpenMW has 44 links between library files. Links to files inside the OpenMW folder become real copies (about 90 MB more), so the folder also works on drives without links. `lib` is always copied. Creating stops early on a drive that doesn't let programs start.
 - Configure sends Lumenaire's settings to `state/home`, and umo's second cache goes to `state/umo/cache`. umo still writes `~/.local/share/icons/umo.ico`.
 - Tested in WSL with a separate home folder and the rest of the home folder read-only: create from the 0.51.0 download and from a folder (identical), configure the Starter Pack (196 folders, no leaks), move, start through `play.sh` to the main menu. Outside: only the graphics driver's cache. Real umo with a fake key. 126 unit tests on Windows, 117 on Linux. The user confirmed on Fedora 45 KDE that every step they were asked to try works: create from the download, install with stop and continue, configure with navmesh, play and save, move, `play.sh` with the save, find the folder again, configure again. Not tested: exFAT, other distros, another computer.
+
+**Pretend list updates (2026-12-03):**
+- The user allowed pretend updates, because real ones are rare. A pretend umo plays an update where one mod changes, one is new, one is taken off the list, and one stays the same.
+- Fixed: an update that changed no mod didn't ask for Configure, although the load order may have changed.
+- Fixed: umo keeps the details of mods that an update took off the list. They were counted as wanted, and their downloads never counted as old. `Umo::wanted` leaves them out.
+- Fixed: a file counted as finished if an older version of it was installed. The versions must now match (`umo::is_finished`).
+- Fixed: choices about mods that left the list or were renamed stopped working without a word. Configure now names them (`Plan::outdated`), and saving Choose mods no longer asks for Install because of them.
+- New: if Configure fails and the site has a newer version, it says to update first. Configure uses the newest version of the list. Not tested: this message.
+- Tested: 131 unit tests on Windows (the pretend updates run only there), 117 on Linux; real umo 0.11.4 on a copy of real records with one extra mod put in (26 in the records, 25 counted). How umo behaves in an update was read in its current source code, which may be newer than 0.11.4. Not tested: a real update, and the new messages in the app.
