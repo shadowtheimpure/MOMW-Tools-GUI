@@ -12,6 +12,8 @@ Independent project, not affiliated with the Modding-OpenMW.com team. The full p
 | Linux |  A [test version](https://github.com/shadowtheimpure/MOMW-Tools-GUI/releases) is available as an AppImage. Most features are tested. |
 | macOS | Not tested. **The author does not own any Apple hardware, so macOS builds will inevitably be delayed.** |
 
+You need your own copy of Morrowind, the MOMW Tools Pack, and a Nexus Mods account.
+
 **Copy your saved games before you change a mod list.** Updating or changing a list can make them unplayable.
 
 What has been tested, and what hasn't, is in the [testing details](docs/TESTING.md).
