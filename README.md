@@ -9,7 +9,7 @@ Independent project, not affiliated with the Modding-OpenMW.com team. The full p
 | System | State |
 |---|---|
 | Windows | A [test version](https://github.com/shadowtheimpure/MOMW-Tools-GUI/releases) is available. Most features are tested. |
-| Linux | The main steps work on Linux Mint 22, Kubuntu 24.04 and Fedora 45 KDE (VirtualBox), and on Ubuntu 24.04 (WSL). A [test version](https://github.com/shadowtheimpure/MOMW-Tools-GUI/releases) is available as an AppImage. |
+| Linux |  A [test version](https://github.com/shadowtheimpure/MOMW-Tools-GUI/releases) is available as an AppImage. Most features are tested. |
 | macOS | Not tested. **The author does not own any Apple hardware, so macOS builds will inevitably be delayed.** |
 
 **Copy your saved games before you change a mod list.** Updating or changing a list can make them unplayable.
