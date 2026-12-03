@@ -72,7 +72,8 @@ impl OsKeyStore {
 impl KeyStore for OsKeyStore {
     fn get(&self) -> Result<Option<ApiKey>, String> {
         let found = match self.entry()?.get_password() {
-            Err(e) if no_main_wallet(&e) => self.own_wallet()?.get_password(),
+            // Also if a main wallet was made after the key was saved.
+            Err(e) if no_main_wallet(&e) || nothing_there(&e) => self.own_wallet()?.get_password(),
             r => r,
         };
         match found {
@@ -96,6 +97,10 @@ impl KeyStore for OsKeyStore {
     fn delete(&self) -> Result<(), String> {
         let done = match self.entry()?.delete_credential() {
             Err(e) if no_main_wallet(&e) => self.own_wallet()?.delete_credential(),
+            // There may be an older one.
+            Ok(()) | Err(keyring::Error::NoEntry) if cfg!(target_os = "linux") => {
+                self.own_wallet()?.delete_credential()
+            }
             r => r,
         };
         match done {
@@ -105,9 +110,36 @@ impl KeyStore for OsKeyStore {
     }
 }
 
+fn nothing_there(e: &keyring::Error) -> bool {
+    cfg!(target_os = "linux") && matches!(e, keyring::Error::NoEntry)
+}
+
 /// Linux only. A cancelled password prompt is a different error.
 fn no_main_wallet(e: &keyring::Error) -> bool {
-    cfg!(target_os = "linux")
-        && matches!(e, keyring::Error::NoStorageAccess(_))
-        && e.to_string().contains("result not returned")
+    if !cfg!(target_os = "linux") {
+        return false;
+    }
+    let text = e.to_string();
+    match e {
+        keyring::Error::NoStorageAccess(_) => text.contains("result not returned"),
+        // Named as the main one, but not there (seen on Mint 22).
+        keyring::Error::PlatformFailure(_) => {
+            (text.contains("UnknownMethod") || text.contains("UnknownObject"))
+                && text.contains("/org/freedesktop/secrets/collection/")
+        }
+        _ => false,
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn knows_a_missing_main_wallet() {
+        let e = |t: &str| keyring::Error::PlatformFailure(t.into());
+        assert!(no_main_wallet(&e("zbus error: org.freedesktop.DBus.Error.UnknownMethod: Object does not exist at path \u{201c}/org/freedesktop/secrets/collection/login\u{201d}")));
+        assert!(!no_main_wallet(&e("zbus error: org.freedesktop.DBus.Error.ServiceUnknown: no such name")));
+        assert!(!no_main_wallet(&keyring::Error::NoEntry));
+    }
 }

@@ -50,13 +50,17 @@ APPDIR="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
 export APPDIR
 for n in PATH LD_LIBRARY_PATH XDG_DATA_DIRS GTK_DATA_PREFIX GTK_THEME GDK_BACKEND \
   GSETTINGS_SCHEMA_DIR GI_TYPELIB_PATH GTK_EXE_PREFIX GTK_PATH GTK_IM_MODULE_FILE \
-  GDK_PIXBUF_MODULE_FILE GIO_MODULE_DIR; do
+  GDK_PIXBUF_MODULE_FILE GIO_MODULE_DIR GTK_MODULES WEBKIT_DISABLE_DMABUF_RENDERER; do
   export "MOMW_WAS_$n=${!n-}"
 done
 EOF
 echo "$hook"
 cat <<'EOF'
 export GIO_MODULE_DIR="$APPDIR/usr/lib/gio-empty"
+# The system's add-ons don't fit the GTK in here.
+unset GTK_MODULES
+# The web view stays blank with some graphics drivers otherwise (seen on Mint 22 in VirtualBox).
+export WEBKIT_DISABLE_DMABUF_RENDERER="${WEBKIT_DISABLE_DMABUF_RENDERER-1}"
 export PATH="$APPDIR/usr/opener:$PATH"
 cd "$APPDIR/usr" || exit 1
 exec "$APPDIR/usr/bin/momw-tools-gui" "$@"

@@ -504,6 +504,9 @@ Because the project is standalone (D5), every pack update could change tool beha
 
 **AppImage (2026-12-03, for testing, not published):**
 - `scripts/build-appimage.sh` makes it on Ubuntu 24.04 with linuxdeploy 1-alpha-20251107-1, its GTK plugin, appimagetool 1.9.1 and type2-runtime 20251108. The script downloads nothing. Size: 80 MB.
+- Mint 22 (VirtualBox) showed a blank window: `AppRun` now turns off WebKit's DMABUF drawing, which the user confirmed fixes it. It also skips the system's GTK modules.
+- Mint 22 named a "login" wallet that didn't exist: the app now uses its own wallet there too, and finds a key in it if a main wallet appears later. Reproduced and tested with GNOME Keyring and a fake key.
+- The user tested the AppImage on Mint 22 (2026-12-03): sign-in kept after reopening the app, install with stop and continue, configure, full check and playing, all without errors. They were asked to use a Free account; staying signed in after restarting Mint wasn't reported.
 - It needs glibc 2.39, so Debian 12, Ubuntu 22.04 and Mint 21 are too old. The official OpenMW 0.51.0 needs 2.38.
 - Other programs don't get the AppImage's own settings: `AppRun` keeps the earlier values in `MOMW_WAS_...`, and `process::command` and a small `xdg-open` put them back.
-- Tested: 124 unit tests on Windows, 113 on Linux; normal start (mounted, and unmounted after closing); first screen with the system's own GTK and WebKit hidden; the `xdg-open` wrapper; a fake Nexus link through the AppImage. The keyring test passed with the test program, not inside the AppImage. Not tested: any other distro, a real desktop, Wayland, a real Free account, or umo and OpenMW started from the AppImage.
+- Tested: 124 unit tests on Windows, 113 on Linux; normal start (mounted, and unmounted after closing); first screen with the system's own GTK and WebKit hidden; the `xdg-open` wrapper; a fake Nexus link through the AppImage. The keyring test passed with the test program, not inside the AppImage. Not tested: other distros and desktops, or Wayland.
