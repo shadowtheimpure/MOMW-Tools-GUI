@@ -126,7 +126,7 @@
       defaultPath,
       title: "Select the OpenMW file you downloaded",
       filters: [
-        { name: "OpenMW download", extensions: ["exe", "zip", "gz", "tgz"] },
+        { name: "OpenMW download", extensions: ["exe", "dmg", "zip", "gz", "tgz"] },
         { name: "All files", extensions: ["*"] },
       ],
     });
@@ -321,9 +321,9 @@
       <button disabled={importing || checkingZip} onclick={pickArchive}>Select downloaded file…</button>
     </div>
     <p class="muted small">
-      Select a folder if OpenMW is already installed. Select the file you downloaded (.exe, .zip or .tar.gz) and the app will unpack it
+      Select a folder if OpenMW is already installed. Select the file you downloaded (.exe, .dmg, .zip or .tar.gz) and the app will unpack it
       {intoPortable ? "into your portable folder" : "for you"}.
-      The app doesn't run the .exe installer, it only takes OpenMW out of it. Only use files from people you trust.
+      The app doesn't run anything in the file. It only takes OpenMW out of it. Only use files from people you trust.
     </p>
   </div>
 

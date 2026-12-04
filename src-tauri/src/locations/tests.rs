@@ -198,3 +198,127 @@ fn real_archive() {
     println!("{:#?}", l.engines);
     assert!(l.engines[0].dir.join("resources/vfs").is_dir());
 }
+
+/// A pretend macOS disk: "opening" an image copies the folder of the same
+/// name (without .dmg) into the mount folder.
+#[derive(Default)]
+struct FakeDisk {
+    opened: std::cell::Cell<u32>,
+    closed: std::cell::Cell<u32>,
+    unmarked: std::cell::Cell<u32>,
+    /// Stop the import while copying.
+    stop: Option<LocationStore>,
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for e in fs::read_dir(from).unwrap().flatten() {
+        if e.path().is_dir() {
+            copy_dir(&e.path(), &to.join(e.file_name()));
+        } else {
+            fs::copy(e.path(), to.join(e.file_name())).unwrap();
+        }
+    }
+}
+
+impl dmg::Disk for FakeDisk {
+    fn attach(&self, image: &Path, mount: &Path) -> Result<(), String> {
+        let src = image.with_extension("");
+        if !src.is_dir() {
+            return Err("image not recognized".into());
+        }
+        assert!(fs::read_dir(mount).unwrap().next().is_none(), "mount folder must be empty");
+        copy_dir(&src, mount);
+        self.opened.set(self.opened.get() + 1);
+        Ok(())
+    }
+    fn detach(&self, mount: &Path) {
+        for e in fs::read_dir(mount).unwrap().flatten() {
+            let p = e.path();
+            let _ = if p.is_dir() { fs::remove_dir_all(p) } else { fs::remove_file(p) };
+        }
+        self.closed.set(self.closed.get() + 1);
+    }
+    fn copy(&self, from: &Path, to: &Path, go: &mut dyn FnMut() -> bool) -> Result<(), String> {
+        assert!(!to.exists());
+        copy_dir(from, to);
+        if let Some(s) = &self.stop {
+            s.cancel_import();
+        }
+        if go() {
+            Ok(())
+        } else {
+            Err(crate::pack::archive::CANCELLED.into())
+        }
+    }
+    fn unmark(&self, _: &Path) {
+        self.unmarked.set(self.unmarked.get() + 1);
+    }
+}
+
+fn mac_app(dir: &Path) {
+    put(dir.join("Contents/MacOS/openmw"), "x");
+    put(dir.join("Contents/MacOS/openmw-iniimporter"), "x");
+    put(dir.join("Contents/Resources/openmw.cfg"), "x");
+    put(dir.join("Contents/Resources/resources/version"), "0.51.0\n");
+}
+
+fn nothing_left(t: &Temp) -> bool {
+    let engines = t.0.join("app/engines");
+    fs::read_dir(engines)
+        .map_or(true, |d| d.flatten().all(|f| !f.file_name().to_string_lossy().starts_with('.')))
+}
+
+#[test]
+fn copies_openmw_out_of_a_disk_image() {
+    let t = Temp::new();
+    let image = t.0.join("OpenMW-0.51.0-macOS-arm64.dmg");
+    fs::write(&image, "").unwrap();
+    mac_app(&t.0.join("OpenMW-0.51.0-macOS-arm64/OpenMW.app"));
+    put(t.0.join("OpenMW-0.51.0-macOS-arm64/Applications/readme.txt"), "a link to Applications");
+    let s = LocationStore::load(t.0.join("app"), Os::MacOs);
+    let disk = FakeDisk::default();
+    let mut last = (0, 0);
+    let l =
+        s.import_with(&image, Path::new(""), &disk, &mut |p| last = (p.done_bytes, p.total_bytes)).unwrap();
+    let e = &l.engines[0];
+    assert!(e.managed && e.dir.ends_with("OpenMW-0.51.0-macOS-arm64/OpenMW.app/Contents/MacOS"));
+    assert_eq!(
+        (e.name.as_str(), e.program.as_str(), e.version.as_deref()),
+        ("OpenMW", "openmw", Some("0.51.0"))
+    );
+    assert!(!e.dir.parent().unwrap().parent().unwrap().parent().unwrap().join("Applications").exists());
+    assert_eq!((disk.opened.get(), disk.closed.get(), disk.unmarked.get()), (1, 1, 1));
+    assert!(last.0 == last.1 && last.1 > 0);
+    assert!(nothing_left(&t));
+}
+
+#[test]
+fn disk_image_problems_leave_nothing_behind() {
+    let t = Temp::new();
+    let s = LocationStore::load(t.0.join("app"), Os::MacOs);
+    let try_image = |name: &str, disk: &FakeDisk| {
+        let image = t.0.join(format!("{name}.dmg"));
+        fs::write(&image, "").unwrap();
+        let e = s.import_with(&image, Path::new(""), disk, &mut |_| {}).unwrap_err();
+        assert_eq!(disk.opened.get(), disk.closed.get(), "always closed again");
+        assert!(nothing_left(&t), "{name}");
+        e
+    };
+    put(t.0.join("empty/readme.txt"), "");
+    assert!(try_image("empty", &FakeDisk::default()).contains("wasn't found"));
+    mac_app(&t.0.join("two/OpenMW.app"));
+    mac_app(&t.0.join("two/OpenMW 2.app"));
+    assert!(try_image("two", &FakeDisk::default()).contains("more than one"));
+    assert!(try_image("broken", &FakeDisk::default()).contains("Couldn't open this disk image"));
+    mac_app(&t.0.join("stopped/OpenMW.app"));
+    let disk = FakeDisk { stop: Some(s.clone()), ..Default::default() };
+    assert_eq!(try_image("stopped", &disk), crate::pack::archive::CANCELLED);
+    assert_eq!(disk.unmarked.get(), 0);
+    assert!(s.snapshot().engines.is_empty());
+
+    // Only on macOS.
+    let win = store(&t);
+    let e = win.import_with(&t.0.join("stopped.dmg"), Path::new(""), &FakeDisk::default(), &mut |_| {});
+    assert!(e.unwrap_err().contains("for macOS"));
+}

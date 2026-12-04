@@ -1,9 +1,11 @@
 //! Where Morrowind and OpenMW are (docs/PLAN.md §4.5).
 //!
-//! Engines can be a folder the user already has, or an archive they
-//! downloaded, which is extracted into the app's `engines` folder. Forks are
+//! Engines can be a folder the user already has, or an archive, installer or
+//! macOS disk image they downloaded, which is extracted into the app's
+//! `engines` folder. Forks are
 //! welcome. The choices are saved in `locations.json`.
 
+pub mod dmg;
 pub mod download;
 pub mod engine;
 pub mod morrowind;
@@ -198,13 +200,23 @@ impl LocationStore {
         self.0.cancel.store(true, Ordering::SeqCst);
     }
 
-    /// Check an archive or installer (opened with `tool`, which is 7-Zip),
-    /// extract it into the app's folder, and use it. The
-    /// archive itself is never changed.
+    /// Check an archive, installer (opened with `tool`, which is 7-Zip) or
+    /// disk image, extract it into the app's folder, and use it. The file
+    /// itself is never changed.
     pub fn import_engine(
         &self,
         file: &Path,
         tool: &Path,
+        on_progress: &mut dyn FnMut(ImportProgress),
+    ) -> Result<Locations, String> {
+        self.import_with(file, tool, &dmg::MacDisk, on_progress)
+    }
+
+    fn import_with(
+        &self,
+        file: &Path,
+        tool: &Path,
+        disk: &dyn dmg::Disk,
         on_progress: &mut dyn FnMut(ImportProgress),
     ) -> Result<Locations, String> {
         if self.0.busy.swap(true, Ordering::SeqCst) {
@@ -214,7 +226,14 @@ impl LocationStore {
         self.0.cancel.store(false, Ordering::SeqCst);
 
         let file_name = download::file_name(file);
-        let download = Download::open(file, self.0.os, tool)?;
+        let download = if dmg::is_dmg(file) {
+            if self.0.os != Os::MacOs {
+                return Err("This is OpenMW for macOS. Download the version for this system.".into());
+            }
+            None
+        } else {
+            Some(Download::open(file, self.0.os, tool)?)
+        };
 
         let engines = self.0.data_dir.join("engines");
         let tmp = engines.join(format!(".incoming-{}", new_id()));
@@ -227,7 +246,13 @@ impl LocationStore {
                     on_progress(ImportProgress { done_bytes: done, total_bytes: total });
                 }
             };
-            download.extract(&tmp, &mut progress, &self.0.cancel)?;
+            match &download {
+                Some(d) => d.extract(&tmp, &mut progress, &self.0.cancel)?,
+                None => {
+                    let mount = engines.join(format!(".mount-{}", new_id()));
+                    dmg::extract(file, &tmp, &mount, disk, &mut progress, &self.0.cancel)?
+                }
+            }
             engine::inspect(&tmp, self.0.os)?;
             let target = free_folder(&engines, &folder_name(&file_name));
             fs::rename(&tmp, &target).map_err(|e| format!("Couldn't move OpenMW into place: {e}"))?;
@@ -253,8 +278,10 @@ impl LocationStore {
 /// Archive name without its ending, safe to use as a folder name.
 fn folder_name(file_name: &str) -> String {
     let lower = file_name.to_lowercase();
-    let cut =
-        [".tar.gz", ".tgz", ".zip", ".exe"].iter().find(|e| lower.ends_with(**e)).map_or(0, |e| e.len());
+    let cut = [".tar.gz", ".tgz", ".zip", ".exe", ".dmg"]
+        .iter()
+        .find(|e| lower.ends_with(**e))
+        .map_or(0, |e| e.len());
     let stem = file_name.get(..file_name.len() - cut).unwrap_or(file_name);
     let safe: String = stem
         .chars()

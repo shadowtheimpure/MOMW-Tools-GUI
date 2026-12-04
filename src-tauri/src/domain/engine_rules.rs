@@ -187,7 +187,7 @@ pub fn unsupported_file_help(file_name: &str) -> Option<&'static str> {
     Some(if n.ends_with(".exe") || n.ends_with(".msi") {
         "The app can't open this kind of installer. Run it yourself, then use \"Select folder\" to choose where it installed OpenMW."
     } else if n.ends_with(".dmg") {
-        "Open this file, drag OpenMW to your Applications folder, then use \"Select folder\" to choose it."
+        "A .dmg file can only be used for a Standard list on macOS. Open it, drag OpenMW to your Applications folder, then use \"Select folder\"."
     } else if n.ends_with(".7z") || n.ends_with(".rar") || n.ends_with(".xz") {
         "This app can't open this kind of archive. Extract it yourself, then use \"Select folder\"."
     } else if n.ends_with(".flatpakref") || n.ends_with(".appimage") {
@@ -214,9 +214,9 @@ pub fn download_steps(p: &Platform) -> Vec<String> {
                 "Scroll to the list of files and download the one ending in \"macOS-{}.dmg\".",
                 if p.arch == Arch::Arm64 { "arm64" } else { "x86_64" }
             ),
-            "Open it and drag OpenMW to your Applications folder.".into(),
-            "Come back here and use \"Select folder\" to choose OpenMW.".into(),
-            "If you downloaded a .zip instead, use \"Select downloaded file\".".into(),
+            "Come back here and use \"Select downloaded file\" to choose it. You don't need to open it: the app copies OpenMW out of it.".into(),
+            "You can choose a .zip the same way, such as a development build or a fork.".into(),
+            "If you have already installed OpenMW, use \"Select folder\" instead.".into(),
         ],
         Os::Linux => s(&[
             "On the download page, choose the latest release, then \"Download from GitHub\".",
