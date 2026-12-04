@@ -146,4 +146,8 @@ The app itself contains no AI features and sends nothing to an AI service.
 
 ## Credits
 
-The MOMW Tools Pack and its tools are by their respective authors (umo: fallchildren; MOMW Configurator & OpenMW-Validator: johnnyhostile; and others — see the pack's `Readmes/`). This app only launches them.
+The MOMW Tools Pack and its tools are by their respective authors (umo: fallchildren; MOMW Configurator & OpenMW-Validator: johnnyhostile; and others — see the pack's `Readmes/`). This app only launches them. Each tool keeps its own license.
+
+## License
+
+This app is released under the [MIT License](LICENSE). You may use, change and share it, including in other projects, as long as you keep the copyright notice. It comes with no warranty.
