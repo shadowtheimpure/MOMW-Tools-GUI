@@ -10,7 +10,7 @@ Independent project, not affiliated with the Modding-OpenMW.com team. The full p
 |---|---|
 | Windows | A [test version](https://github.com/shadowtheimpure/MOMW-Tools-GUI/releases) is available. Most features are tested. |
 | Linux |  A [test version](https://github.com/shadowtheimpure/MOMW-Tools-GUI/releases) is available as an AppImage. Most features are tested. |
-| macOS | Not tested. **The author does not own any Apple hardware, so macOS builds will inevitably be delayed.** |
+| macOS | Not tested. A [test version](https://github.com/shadowtheimpure/MOMW-Tools-GUI/releases) is available. **The author does not own any Apple hardware, so macOS testing will inevitably be delayed.** |
 
 You need your own copies of Morrowind and OpenMW, the MOMW Tools Pack, and a Nexus Mods account.
 
