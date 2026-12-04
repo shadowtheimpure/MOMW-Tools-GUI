@@ -2,6 +2,8 @@
 
 What has been tested, how, and what hasn't. See the [README](../README.md) for what the app does.
 
+The latest check was version 0.10.4, which shadowtheimpure ran on Windows and Linux.
+
 ## Windows
 
 shadowtheimpure has tested everything here in the real app on Windows, unless a note says otherwise.
