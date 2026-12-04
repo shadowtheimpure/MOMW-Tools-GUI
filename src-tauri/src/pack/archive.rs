@@ -61,6 +61,8 @@ fn is_version_candidate(name: &str) -> bool {
 }
 
 const MAX_VERSION_TXT: u64 = 64 * 1024;
+/// Longest link target accepted. Real ones are short; a huge one is an attack.
+const MAX_LINK_TARGET: usize = 4096;
 const S_IFMT: u32 = 0o170000;
 const S_IFLNK: u32 = 0o120000;
 
@@ -102,14 +104,14 @@ fn list_zip(path: &Path) -> Result<Listing, String> {
     let mut version_txts = Vec::new();
     for i in 0..za.len() {
         let mut f = za.by_index(i).map_err(|e| format!("{INCOMPLETE} ({e})"))?;
-        let name = f.name().to_string();
+        let name = f.name().map_err(|e| format!("{INCOMPLETE} ({e})"))?.into_owned();
         let mode = f.unix_mode();
         let is_link = mode.map(|m| m & S_IFMT == S_IFLNK).unwrap_or(false);
         let kind = if f.is_dir() {
             EntryKind::Dir
         } else if is_link {
             let mut target = String::new();
-            f.read_to_string(&mut target).map_err(|e| format!("{INCOMPLETE} ({e})"))?;
+            read_link_target(&mut f, &mut target)?;
             EntryKind::Symlink { target }
         } else {
             EntryKind::File
@@ -123,6 +125,15 @@ fn list_zip(path: &Path) -> Result<Listing, String> {
         entries.push(RawEntry { path: name, kind, size: f.size(), mode });
     }
     Ok(Listing { format: Format::Zip, entries, version_txts })
+}
+
+/// Read a zip link entry's target, refusing one that is too long.
+fn read_link_target(f: &mut impl Read, to: &mut String) -> Result<(), String> {
+    f.take(MAX_LINK_TARGET as u64 + 1).read_to_string(to).map_err(|e| format!("{INCOMPLETE} ({e})"))?;
+    if to.len() > MAX_LINK_TARGET {
+        return Err(format!("{INCOMPLETE} (a link in it is too long)"));
+    }
+    Ok(())
 }
 
 fn open_tar_gz(path: &Path) -> Result<tar::Archive<flate2::read::GzDecoder<BufReader<File>>>, String> {
@@ -361,14 +372,14 @@ fn extract_zip(path: &Path, ctx: &mut Ctx<'_, '_>) -> Result<(), String> {
     for i in 0..za.len() {
         ctx.check_cancel()?;
         let mut f = za.by_index(i).map_err(|e| format!("{INCOMPLETE} ({e})"))?;
-        let name = f.name().to_string();
+        let name = f.name().map_err(|e| format!("{INCOMPLETE} ({e})"))?.into_owned();
         let Some((rel, target)) = ctx.target(&name) else { continue };
         let mode = f.unix_mode();
         if f.is_dir() {
             fs::create_dir_all(&target).map_err(|e| io_err("create folder", &target, e))?;
         } else if mode.map(|m| m & S_IFMT == S_IFLNK).unwrap_or(false) {
             let mut link_to = String::new();
-            f.read_to_string(&mut link_to).map_err(|e| format!("{INCOMPLETE} ({e})"))?;
+            read_link_target(&mut f, &mut link_to)?;
             ctx.make_symlink(&rel, &target, &link_to)?;
         } else {
             // ZipFile verifies the CRC when read to the end.
@@ -435,6 +446,25 @@ mod tests {
         assert_eq!(listing.version_txt(""), Some("MOMW Tools Pack version:\t1.60\n"));
         assert_eq!(listing.version_txt("umo/"), Some("V1"));
         assert_eq!(decode_text(&[b'a', 0x80]), "a\u{FFFD}");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn links_are_read_but_huge_ones_are_refused() {
+        let dir = std::env::temp_dir().join(format!("momw-gui-ziplink-{}", crate::instance::new_id()));
+        fs::create_dir_all(&dir).unwrap();
+        let make = |name: &str, target: &str| {
+            let file = dir.join(name);
+            let mut z = zip::ZipWriter::new(File::create(&file).unwrap());
+            z.add_symlink("lib/link", target, zip::write::SimpleFileOptions::default()).unwrap();
+            z.finish().unwrap();
+            file
+        };
+        let ok = list(&make("ok.zip", "real.so")).unwrap();
+        assert_eq!(ok.entries[0].kind, EntryKind::Symlink { target: "real.so".into() });
+        let huge = "a/".repeat(MAX_LINK_TARGET);
+        let Err(e) = list(&make("huge.zip", &huge)) else { panic!("a huge link was accepted") };
+        assert!(e.contains("too long"), "{e}");
         fs::remove_dir_all(&dir).unwrap();
     }
 
