@@ -385,6 +385,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(target_arch = "x86_64"), ignore = "updates are only published for x86-64")]
     fn finds_the_newest_release() {
         let s = Source::default();
         let sha = "a".repeat(64);
@@ -481,6 +482,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(target_arch = "x86_64"), ignore = "updates are only published for x86-64")]
     fn replaces_the_app_only_with_the_right_file() {
         let d = dir();
         let app = d.0.join("My app");
@@ -512,6 +514,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(target_arch = "x86_64"), ignore = "updates are only published for x86-64")]
     fn can_be_stopped() {
         let d = dir();
         let app = d.0.join("app");
