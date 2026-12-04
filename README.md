@@ -88,6 +88,8 @@ npm run tauri dev      # run in development
 npm run tauri build    # installers in src-tauri/target/release/bundle/
 ```
 
+The macOS app can only be built on a Mac. The manual GitHub workflow (`.github/workflows/build.yml`) builds one app for Apple Silicon and Intel Macs and packs it as `MOMW-Tools-GUI-<version>-macos-universal.zip`. It runs only when started by hand.
+
 After the first `npm install`, commit `package-lock.json` (and `src-tauri/Cargo.lock` after the first build) so builds are reproducible.
 
 Placeholder icons are in `src-tauri/icons/`. To replace them, put a 1024×1024 PNG at `app-icon.png` and run `npm run tauri icon app-icon.png`.

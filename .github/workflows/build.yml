@@ -1,64 +1,47 @@
-name: build
+name: build-macos
 
 # Started by hand only. It must not run on a push or pull request.
+# Builds the macOS app, which can't be built on Windows or Linux. Windows and
+# Linux builds are made locally (see README).
 on:
   workflow_dispatch:
 
-jobs:
-  test:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Linux build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm install
-      - run: npm run check
-      - run: cargo test --manifest-path src-tauri/Cargo.toml
+permissions:
+  contents: read
 
-  build:
-    needs: test
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            args: ""
-          - os: macos-latest
-            args: "--target aarch64-apple-darwin"
-          - os: macos-latest
-            args: "--target x86_64-apple-darwin"
-          - os: ubuntu-22.04
-            args: ""
-    runs-on: ${{ matrix.os }}
+jobs:
+  macos:
+    # A standard runner: free for public repositories. Larger runners aren't.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Linux build dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npm run tauri build -- ${{ matrix.args }}
+      - run: npm ci
+      - run: npm run check
+      - name: Tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked
+      # One app for Apple Silicon and Intel Macs. "-" in tauri.conf.json signs
+      # it without an Apple account, so macOS asks once before it opens.
+      - name: Build
+        run: npm run tauri build -- --target universal-apple-darwin --bundles app -- --locked
+      - name: Pack
+        run: |
+          v=$(node -p "require('./package.json').version")
+          out="$GITHUB_WORKSPACE/MOMW-Tools-GUI-$v-macos-universal.zip"
+          cd src-tauri/target/universal-apple-darwin/release/bundle/macos
+          ditto -c -k --keepParent "MOMW Tools GUI.app" "$out"
+          shasum -a 256 "$out"
       - uses: actions/upload-artifact@v4
         with:
-          name: bundle-${{ matrix.os }}-${{ strategy.job-index }}
-          path: src-tauri/target/**/release/bundle/**
+          name: macos
+          path: MOMW-Tools-GUI-*-macos-universal.zip
           if-no-files-found: error
+          retention-days: 14
