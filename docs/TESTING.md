@@ -107,7 +107,7 @@ Tested only by Claude:
 
 shadowtheimpure tested these in the real app on Windows and Linux:
 
-- Update from 0.10.2 to 0.10.3.
+- Update from 0.10.2 to 0.10.3, and from 0.10.3 to 0.10.4.
 - Choose not to be reminded about a version again.
 
 Tested only by Claude:
