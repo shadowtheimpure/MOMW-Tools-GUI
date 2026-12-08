@@ -68,8 +68,6 @@
     { id: "install", label: "Install" },
     { id: "configure", label: "Configure" },
     { id: "play", label: "Check and play" },
-    // Hidden on systems where it hasn't passed the tests in PLAN.md 4.6.
-    ...(portable ? [{ id: "portable", label: "Portable folders" }] : []),
   ]);
   let active = $state("");
   // The mod list a screen should open with.
@@ -160,6 +158,13 @@
           {step.label}
         </button>
       {/each}
+      <!-- Not a step, so not numbered. Hidden on systems where it hasn't passed the tests in PLAN.md 4.6. -->
+      {#if portable}
+        <button class:active={active === "portable"} onclick={() => openStep("portable", "")}>
+          <span class="num">&#8645;</span>
+          Portable folders
+        </button>
+      {/if}
       <button class:active={active === "settings"} onclick={() => openStep("settings", "")}>
         <span class="num">&#9881;</span>
         Settings

@@ -70,6 +70,7 @@ The [customizing guide](docs/CUSTOMIZING.md) explains how to do this, step by st
 
 - See all your lists in one place, each with its next step.
 - Remove a list from the app without deleting its files.
+- Delete a list and its files for good, after two confirmations. Your own Morrowind and OpenMW, and a Standard list's settings and saves, are never deleted.
 - Delete downloaded files to free space.
 - Choose a default folder for new lists, and check for updates when the app opens.
 - Be told about new versions of this app, and update it from inside the app.

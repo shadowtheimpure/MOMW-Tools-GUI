@@ -157,6 +157,16 @@ export interface ListedInstance {
   saves: string | null;
 }
 
+/** What deleting a mod list would remove. */
+export interface DeletePlan {
+  paths: string[];
+  bytes: number;
+  /** Removed too, if nothing else is left in it. */
+  folder: string | null;
+  saves: boolean;
+  active: boolean;
+}
+
 /** What OpenMW-Validator said. */
 export interface Found {
   files: number;
@@ -363,6 +373,9 @@ export const api = {
   checkInstance: (id: string) => invoke<CheckReport>("check_instance", { id }),
   /** Takes it out of the app; its files stay. */
   forgetInstance: (id: string) => invoke<void>("forget_instance", { id }),
+  deletePlan: (id: string) => invoke<DeletePlan>("delete_plan", { id }),
+  /** Deletes its files for good. */
+  deleteInstance: (id: string) => invoke<void>("delete_instance", { id }),
   openPortable: (path: string) => invoke<unknown>("open_portable", { path }),
   getInstall: () => invoke<InstallSnapshot>("get_install"),
   /** `confirmed`: the user accepted the warning about saved games. */

@@ -2,7 +2,15 @@
   import { onMount } from "svelte";
   import { open as pick } from "@tauri-apps/plugin-dialog";
   import { revealItemInDir } from "@tauri-apps/plugin-opener";
-  import { api, errorText, type InstallSnapshot, type ListedInstance, type PlaySnapshot } from "../api";
+  import {
+    api,
+    errorText,
+    formatBytes,
+    type DeletePlan,
+    type InstallSnapshot,
+    type ListedInstance,
+    type PlaySnapshot,
+  } from "../api";
   import { checkUpdates, hasUpdate, updates } from "../updates.svelte";
   import StorageBox from "./Storage.svelte";
   import Unfinished from "./Unfinished.svelte";
@@ -31,6 +39,11 @@
   let error = $state("");
   let done = $state("");
   let removing = $state("");
+  // Deleting a list's files: two confirmations.
+  let deleting = $state("");
+  let plan = $state<DeletePlan | null>(null);
+  let understood = $state(false);
+  let typed = $state("");
   let storage = $state("");
   let working = $state(false);
   let checking = $state(false);
@@ -103,6 +116,36 @@
     } finally {
       working = false;
       removing = "";
+      await refresh();
+    }
+  }
+
+  async function askDelete(i: ListedInstance) {
+    done = error = "";
+    plan = null;
+    understood = false;
+    typed = "";
+    deleting = i.id;
+    try {
+      plan = await api.deletePlan(i.id);
+    } catch (e) {
+      error = errorText(e);
+      deleting = "";
+    }
+  }
+
+  async function deleteFiles(i: ListedInstance) {
+    error = done = "";
+    working = true;
+    try {
+      await api.deleteInstance(i.id);
+      done = `“${i.name}” and its files were deleted.`;
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      working = false;
+      deleting = "";
+      plan = null;
       await refresh();
     }
   }
@@ -214,6 +257,60 @@
             <button onclick={() => (removing = "")}>Cancel</button>
           </div>
         </div>
+      {:else if deleting === i.id}
+        <div class="ask danger-box">
+          <p><strong>Delete “{i.name}” and its files for good?</strong> This can't be undone.</p>
+          {#if !plan}
+            <p class="muted">Working out what would be deleted…</p>
+          {:else}
+            <p>These will be deleted, with everything in them ({formatBytes(plan.bytes)}):</p>
+            <ul class="gone">
+              {#each plan.paths as p}<li class="mono path">{p}</li>{/each}
+            </ul>
+            {#if plan.saves}
+              <div class="msg warn">
+                <strong>This deletes the saved games in this folder.</strong> Copy any you want to keep first.
+                {#if i.saves}
+                  <button onclick={() => revealItemInDir(i.saves!).catch((x) => (error = errorText(x)))}>Show my saves</button>
+                {/if}
+              </div>
+            {/if}
+            {#if i.mode === "portable"}
+              <p class="muted small">
+                The copies of Morrowind and OpenMW in this folder are deleted. Your own Morrowind and OpenMW are not
+                touched. Other files you put in the folder stay.
+              </p>
+            {:else}
+              <p class="muted small">
+                Your Morrowind, OpenMW, OpenMW's settings and your saved games are not touched. Other files you put in the
+                list's folder stay.
+              </p>
+              {#if plan.active}
+                <div class="msg warn">
+                  OpenMW is set up for this list now. After deleting it, run Configure for another list before you play.
+                </div>
+              {/if}
+            {/if}
+            <label class="tick">
+              <input type="checkbox" bind:checked={understood} disabled={working} />
+              <span>I understand that these files will be deleted and can't be brought back.</span>
+            </label>
+            <label class="confirm-name">
+              Type the list's name to confirm: <strong>{i.name}</strong>
+              <input bind:value={typed} disabled={working} autocomplete="off" spellcheck="false" />
+            </label>
+          {/if}
+          <div class="row">
+            <button
+              class="danger"
+              disabled={working || !plan || !understood || typed.trim() !== i.name.trim()}
+              onclick={() => deleteFiles(i)}
+            >
+              {working ? "Deleting…" : "Delete for good"}
+            </button>
+            <button disabled={working} onclick={() => (deleting = "")}>Cancel</button>
+          </div>
+        </div>
       {:else if storage === i.id}
         <StorageBox list={i} busy={!!job?.running} close={() => (storage = "")} />
       {:else}
@@ -237,6 +334,15 @@
           >
             Remove…
           </button>
+          {#if !i.problem}
+            <button
+              class="danger"
+              disabled={!!job?.running || playingHere(i.id) || working}
+              onclick={() => askDelete(i)}
+            >
+              Delete…
+            </button>
+          {/if}
         </div>
       {/if}
     </div>
@@ -293,5 +399,37 @@
   .actions,
   .ask {
     margin-top: 10px;
+  }
+  .danger-box {
+    border: 1px solid var(--err);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .danger-box p {
+    margin: 0 0 8px;
+  }
+  .gone {
+    margin: 0 0 10px;
+    padding-left: 20px;
+  }
+  .tick,
+  .confirm-name {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 10px 0;
+  }
+  .confirm-name input {
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 8px;
+    min-width: 220px;
+  }
+  .small {
+    font-size: 12px;
   }
 </style>

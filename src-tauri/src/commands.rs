@@ -746,6 +746,33 @@ pub async fn forget_instance(
     blocking(move || i.store.forget(&id)).await
 }
 
+/// What deleting a mod list would remove. Changes nothing.
+#[tauri::command]
+pub async fn delete_plan(
+    instances: State<'_, Instances>,
+    id: String,
+) -> Result<crate::instance::delete::DeletePlan, String> {
+    let i = instances.inner().clone();
+    blocking(move || crate::instance::delete::plan(&i.store, &open_instance(&i, &id)?)).await
+}
+
+/// Deletes a mod list's files for good. The user has confirmed it twice.
+#[tauri::command]
+pub async fn delete_instance(
+    jobs: State<'_, Jobs>,
+    games: State<'_, Games>,
+    instances: State<'_, Instances>,
+    id: String,
+) -> Result<(), String> {
+    games.refuse_if_running(&id)?;
+    let busy = jobs.snapshot();
+    if busy.running && busy.instance == id {
+        return Err("This mod list is being changed. Wait for that to finish.".into());
+    }
+    let i = instances.inner().clone();
+    blocking(move || crate::instance::delete::delete(&i.store, &open_instance(&i, &id)?)).await
+}
+
 fn open_instance(instances: &Instances, id: &str) -> Result<Instance, String> {
     let found = instances.store.list().into_iter().find(|l| l.id == id);
     let found = found.ok_or("That mod list isn't here any more.")?;

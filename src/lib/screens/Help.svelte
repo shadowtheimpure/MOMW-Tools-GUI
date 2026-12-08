@@ -135,6 +135,11 @@
         </tbody>
       </table>
       <p>An update leaves your turned-off mods off and keeps your own mods. The app can't go back to the older mods.</p>
+      <p>
+        <strong>Remove…</strong> takes a list out of the app and keeps its files. <strong>Delete…</strong> deletes the
+        list's files for good, after you tick a box and type the list's name. Your own Morrowind and OpenMW are never
+        deleted. For a Standard list, OpenMW's settings and your saved games are kept too.
+      </p>
     </div>
     <div class="card">
       <h2>Updating this app</h2>

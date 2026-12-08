@@ -88,6 +88,8 @@ pub fn run() {
             commands::list_instances,
             commands::check_instance,
             commands::forget_instance,
+            commands::delete_plan,
+            commands::delete_instance,
             commands::check_updates,
             commands::validate_instance,
             commands::get_own,

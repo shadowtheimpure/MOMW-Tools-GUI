@@ -122,6 +122,7 @@ Tested only by Claude:
 
 ## Not tested yet
 
+- Deleting a list and its files (new). Claude tested it with pretend lists on Windows and Linux.
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files
