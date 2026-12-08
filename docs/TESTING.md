@@ -57,6 +57,7 @@ shadowtheimpure has tested everything here in the real app on Windows, unless a 
 - Remove a list from the app without deleting its files.
 - Delete a Standard or a Portable list and its files, after the two confirmations.
 - Delete downloaded files to free space.
+- Copies of saved games, made before an update or Configure, and putting one back.
 - Choose a default folder for new lists, and check for updates when the app opens.
 - Read the built-in help without the internet.
 
@@ -126,7 +127,7 @@ Tested only by Claude:
 
 ## Not tested yet
 
-- New in 0.10.7, tested only by Claude with automated tests and pretend data: finding the OpenMW download, copies of saved games and putting them back, the free space check before installing, and error advice with bug-report details.
+- New in 0.10.7, tested only by Claude with automated tests and pretend data: finding the OpenMW download, the free space check before installing, and error advice with bug-report details (no error could be caused on purpose to try it).
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files
