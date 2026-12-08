@@ -2,7 +2,7 @@
 
 What has been tested, how, and what hasn't. See the [README](../README.md) for what the app does.
 
-The latest check was version 0.10.6, which shadowtheimpure ran on Windows and Linux.
+The latest check was version 0.10.7, which shadowtheimpure ran on Windows and Linux.
 
 ## Windows
 
@@ -29,6 +29,7 @@ shadowtheimpure has tested everything here in the real app on Windows, unless a 
 
 - See the download and install sizes first.
 - Install a whole list with a Premium account.
+- Set up a new list with one button, with a Premium account: details, install, configure and check.
 - Install with a Free account, clicking "Slow download" on each Nexus page (tested with a few files, not a whole list).
 - See how many mods are downloaded out of the total.
 - See the speed of each file, and the total speed, in MB/s.
@@ -103,6 +104,8 @@ Tested only by Claude:
 - The (fake) Nexus key is saved in GNOME Keyring, also when no wallet exists yet. The app starts KWallet itself and uses it directly. Versions 5 and 6 were tested with a pretend KWallet. KeePassXC and other keyrings that support Secret Service should work, but haven't been tested.
 - Nexus links for Free accounts: your own link setting is put back afterwards.
 
+shadowtheimpure also tested the one-button setup for a new list with a Premium account on Linux.
+
 ## Updating this app
 
 shadowtheimpure tested these in the real app on Windows and Linux:
@@ -119,7 +122,6 @@ Tested only by Claude:
 
 ## Not tested yet
 
-- The one-button setup for Premium accounts, and the ticks and Continue button in the menu (new, only looked at by Claude on a fresh start)
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files

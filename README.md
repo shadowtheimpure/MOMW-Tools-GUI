@@ -22,6 +22,7 @@ What has been tested, and what hasn't, is in the [testing details](docs/TESTING.
 
 ### Setting up
 
+- See what you need before you start, on a welcome screen when the app first opens.
 - Add the MOMW Tools Pack from a downloaded file. The app checks the file first, and then checks that the tools start.
 - Sign in to Nexus Mods on its website, with a Premium or a Free account. The key is kept in your system's password storage, never in a mod list's folder.
 - Choose a mod list, then review your choices before anything is created.

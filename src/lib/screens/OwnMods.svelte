@@ -141,7 +141,7 @@
           saves first.
         </li>
         <li>
-          <strong>Other mods:</strong> your mods may not work with the list. Configure warns you about missing plugins, but
+          <strong>Other mods:</strong> your mods may not work with the list. Configure warns you about missing mod files, but
           the app can't spot every problem.
         </li>
       </ul>

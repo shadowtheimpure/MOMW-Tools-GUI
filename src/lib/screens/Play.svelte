@@ -170,7 +170,7 @@
       <div class="card">
         <h2>Full check</h2>
         <p class="muted">
-          Looks at every file with OpenMW-Validator. It changes nothing. A big list can take a minute.
+          Looks at every file of every mod. It changes nothing. A big list can take a minute.
         </p>
         {#if found}
           {#if found.groups.some((g) => !g.minor)}
@@ -179,7 +179,7 @@
             <div class="msg ok">No problems were found.</div>
           {/if}
           <p class="muted">
-            Checked {found.files.toLocaleString()} files and {found.plugins.toLocaleString()} plugins.
+            Checked {found.files.toLocaleString()} files.
           </p>
           {#each found.groups as g (g.title)}
             <h3>{g.title}{g.minor ? " (harmless)" : ""}</h3>

@@ -158,7 +158,7 @@
       </div>
     {:else}
       <div class="card">
-        <h2>Run MOMW Configurator</h2>
+        <h2>Set up OpenMW for this list</h2>
         {#if current.next === "install"}
           <div class="msg warn">Some mods aren't installed yet. Finish the Install step first.</div>
         {/if}
@@ -201,7 +201,7 @@
 
     {#if mine?.log.length}
       <details class="card" open={running}>
-        <summary>Messages from MOMW Configurator</summary>
+        <summary>Technical details</summary>
         <pre>{mine.log.slice(-200).join("\n")}</pre>
       </details>
     {/if}
@@ -243,7 +243,7 @@
         {/if}
         {#if report.needs.length}
           <div class="msg warn">
-            These plugins need one that isn't loaded, or that loads too late, so the game won't start. On My mod lists, use
+            These mod files need another one that is missing or loads too late, so the game won't start. On My mod lists, use
             Choose mods or My own mods to add, turn on or move the needed mod, or turn off the mod that needs it.
           </div>
           {#each report.needs as n}<div class="item">{n}</div>{/each}

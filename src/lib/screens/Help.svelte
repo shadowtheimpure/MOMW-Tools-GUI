@@ -1,6 +1,6 @@
 <script lang="ts">
   // Help that works offline. Button names here must match the other screens.
-  let { portable }: { portable: boolean } = $props();
+  let { portable, welcome }: { portable: boolean; welcome: () => void } = $props();
   const windows = navigator.userAgent.includes("Windows");
 
   const topics = [
@@ -49,6 +49,7 @@
         steps one at a time.
       </p>
       <p>You can stop at any step. My mod lists shows what is left to do.</p>
+      <button onclick={welcome}>What you need before you start</button>
     </div>
   {:else if topic === "type"}
     {#if portable}
@@ -213,7 +214,7 @@
       <p>Run Install again, then Configure. If files are still missing, use Leave out missing files on the Configure screen.</p>
     </details>
     <details class="card">
-      <summary>A plugin needs one that isn't loaded, or that loads too late</summary>
+      <summary>A mod file needs another one that is missing or loads too late</summary>
       <p>
         Find the mod with the needed plugin. Turn it on or add it, or move it earlier if it is your own mod. You can
         also turn off the mod that needs it. Use Choose mods… or My own mods…, then run Configure.

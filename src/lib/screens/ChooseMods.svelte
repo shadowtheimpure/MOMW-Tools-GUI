@@ -101,7 +101,7 @@
           </li>
           {#if turnedOff}
             <li>
-              <strong>Other mods:</strong> some may need a mod you turn off. Configure warns you about missing plugins,
+              <strong>Other mods:</strong> some may need a mod you turn off. Configure warns you about missing mod files,
               but the app can't spot every case.
             </li>
           {/if}

@@ -205,7 +205,7 @@
 
   <div class="card">
     <h2>OpenMW</h2>
-    <p class="muted">You can use official OpenMW or a fork (a modified version made by someone else).</p>
+    <p class="muted">Use the official OpenMW. Versions of OpenMW made by other people also work.</p>
 
     {#if intoPortable && setup.download}
       <div class="confirm">
@@ -214,12 +214,12 @@
           <span class="badge ok">In use</span>
         </div>
         <div>
-          Will be extracted straight into <span class="mono path">{target()}</span> when you create it
+          Will be unpacked straight into <span class="mono path">{target()}</span> when you create it
           ({formatBytes(setup.download.totalBytes)}).
         </div>
         {#if setup.download.programs.length > 1}
           <label>
-            Game program
+            Program that starts the game
             <select bind:value={setup.program}>
               {#each setup.download.programs as p}<option value={p}>{p}</option>{/each}
             </select>
@@ -281,7 +281,7 @@
         <label>Name <input bind:value={name} maxlength="60" /></label>
         {#if picked.programs.length > 1}
           <label>
-            Game program
+            Program that starts the game
             <select bind:value={program}>
               {#each picked.programs as p}<option value={p}>{p}</option>{/each}
             </select>
@@ -301,7 +301,7 @@
         <div class="row spread">
           <span class="muted small">
             {progress
-              ? `Extracting ${formatBytes(progress.doneBytes)} of ${formatBytes(progress.totalBytes)}`
+              ? `Unpacking ${formatBytes(progress.doneBytes)} of ${formatBytes(progress.totalBytes)}`
               : "Checking the file…"}
           </span>
           <button onclick={() => api.cancelEngineImport()}>Cancel</button>
@@ -339,7 +339,7 @@
         </button>
         <span class="muted small">{download.page}</span>
       </div>
-      <p class="muted small fork">Forks have their own download pages. Use the same buttons above to add one.</p>
+      <p class="muted small fork">Versions made by other people have their own download pages. Use the same buttons above to add one.</p>
     </div>
   {/if}
 

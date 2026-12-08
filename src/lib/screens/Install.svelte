@@ -302,7 +302,7 @@
     {/if}
     {#if !mine.outcome.ok && mine.outcome.details}
       <details class="card">
-        <summary>Details from umo</summary>
+        <summary>Technical details</summary>
         <pre>{mine.outcome.details}</pre>
       </details>
     {/if}

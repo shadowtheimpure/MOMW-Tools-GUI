@@ -170,8 +170,8 @@
   <header>
     <h1>MOMW Tools Pack</h1>
     <p class="muted">
-      This app runs the official MOMW Tools Pack (umo, MOMW Configurator and friends) for you. You download the pack
-      yourself from Modding-OpenMW.com; the app checks it and sets it up.
+      The Tools Pack is a free set of modding tools from Modding-OpenMW.com. This app uses them for you, so you never
+      have to open them yourself. Download the pack, then the app checks it and sets it up.
     </p>
   </header>
 
@@ -190,16 +190,32 @@
       <div class="row spread">
         <div>
           <h2>Tools Pack {cur.version} is installed</h2>
-          <div class="muted small">
-            Imported {formatAge(cur.installedAt)} from <span class="mono">{cur.sourceFile}</span>
-          </div>
+          <div class="muted small">Added {formatAge(cur.installedAt)}. You only need a new one when Modding-OpenMW.com says so.</div>
         </div>
-        <div class="row">
-          <button onclick={() => revealItemInDir(cur.dir)}>Show folder</button>
-          <button class="primary" onclick={startImport}>Import newer pack…</button>
-        </div>
+        <button class="primary" onclick={startImport}>Add a newer pack…</button>
       </div>
 
+      {#if smoke}
+        {#if smoke.elevated}
+          <div class="msg err">
+            The tools won't run while this app is started as administrator. Close this app and start it again the normal
+            way.
+          </div>
+        {/if}
+        {#if smoke.checks.every((c) => c.ok)}
+          <div class="msg ok">The tools work.</div>
+        {:else}
+          {#each smoke.checks as c}
+            <div class="msg {c.ok ? 'ok' : 'err'}"><strong>{c.tool}</strong> · {c.detail}</div>
+          {/each}
+        {/if}
+      {/if}
+      {#if smokeError}<div class="msg err">{smokeError}</div>{/if}
+    </div>
+
+    <details class="card">
+      <summary>Advanced</summary>
+      <p class="muted small">Added from <span class="mono">{cur.sourceFile}</span></p>
       <table class="kv versions">
         <tbody>
           {#each cur.components as c}
@@ -207,37 +223,23 @@
           {/each}
         </tbody>
       </table>
-
       <div class="row check-row">
-        <button onclick={runSmoke} disabled={smoking}>{smoking ? "Checking…" : "Check tools run"}</button>
-        {#if smokeError}<span class="err-text">{smokeError}</span>{/if}
+        <button onclick={runSmoke} disabled={smoking}>{smoking ? "Checking…" : "Check that the tools work"}</button>
+        <button onclick={() => revealItemInDir(cur.dir)}>Show folder</button>
       </div>
-      {#if smoke}
-        {#if smoke.elevated}
-          <div class="msg err">
-            The tools refuse to run with administrator/root rights. Close this app and start it again as a normal user.
-          </div>
-        {/if}
-        {#each smoke.checks as c}
-          <div class="msg {c.ok ? 'ok' : 'err'}"><strong>{c.tool}</strong> · {c.detail}</div>
-        {/each}
-      {/if}
-    </div>
-
-    {#if status.installed.length > 1}
-      <div class="card">
-        <h2>Other imported versions</h2>
+      {#if status.installed.length > 1}
+        <h3>Other versions you added</h3>
         {#each status.installed.filter((p) => p.version !== cur.version) as p}
           <div class="row spread other">
-            <span>Tools Pack {p.version} <span class="muted small">· imported {formatAge(p.installedAt)}</span></span>
+            <span>Tools Pack {p.version} <span class="muted small">· added {formatAge(p.installedAt)}</span></span>
             <span class="row">
               <button onclick={() => useVersion(p.version)}>Use this version</button>
               <button class="danger" onclick={() => removeVersion(p.version)}>Remove</button>
             </span>
           </div>
         {/each}
-      </div>
-    {/if}
+      {/if}
+    </details>
   {/if}
 
   <!-- Import flow -->
@@ -278,7 +280,7 @@
         </div>
 
         {#if inspecting}
-          <p class="muted">Checking the archive… (large packs take a few seconds)</p>
+          <p class="muted">Checking the file… This takes a few seconds.</p>
         {/if}
         {#if inspectError}
           <div class="msg err">{inspectError}</div>
@@ -290,7 +292,7 @@
             <div class="row spread">
               <div>
                 <h3>
-                  {r.packVersion ? `Tools Pack ${r.packVersion}` : "Unknown archive"}
+                  {r.packVersion ? `Tools Pack ${r.packVersion}` : "Not a Tools Pack"}
                   {#if r.packVersion}
                     <span class="badge {compatClass(r.compatibility)}">{compatLabel[r.compatibility]}</span>
                   {/if}
@@ -318,7 +320,7 @@
                   <span class="muted">
                     {#if !progress || progress.phase === "checking"}Checking…
                     {:else if progress.phase === "extracting"}
-                      Extracting {formatBytes(progress.doneBytes)} of {formatBytes(progress.totalBytes)}
+                      Unpacking {formatBytes(progress.doneBytes)} of {formatBytes(progress.totalBytes)}
                     {:else}Finishing up…{/if}
                   </span>
                   <button onclick={() => api.cancelPackInstall()}>Cancel</button>
@@ -366,8 +368,8 @@
   .check-row {
     margin: 14px 0 4px;
   }
-  .err-text {
-    color: var(--err);
+  summary {
+    cursor: pointer;
   }
   .other {
     padding: 8px 0;

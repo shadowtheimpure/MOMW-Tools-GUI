@@ -17,6 +17,7 @@
   import Portable from "./lib/screens/Portable.svelte";
   import Review from "./lib/screens/Review.svelte";
   import Settings from "./lib/screens/Settings.svelte";
+  import Welcome from "./lib/screens/Welcome.svelte";
   import { checkUpdates } from "./lib/updates.svelte";
   import { nextStep, progress, refreshProgress, stepStates } from "./lib/progress.svelte";
   import { closeOneButton, oneButton, running as oneRunning, stopOneButton } from "./lib/oneButtonRun.svelte";
@@ -28,6 +29,8 @@
     let first = "tools";
     try {
       if ((await api.listInstances()).length || (await api.listUnfinished()).length) first = "home";
+      // The very first start: say what is needed.
+      else if (!(await api.getPackStatus()).current) first = "welcome";
     } catch {
       // Set up as if there were none.
     }
@@ -136,7 +139,7 @@
         <div class="muted small">for Modding-OpenMW.com lists</div>
       </div>
     </div>
-    {#if upNext && upNext !== active && !oneRunning()}
+    {#if upNext && upNext !== active && active !== "welcome" && !oneRunning()}
       <button class="primary continue" onclick={() => openStep(upNext, "")}>Continue: {upNextLabel}</button>
     {/if}
     <nav>
@@ -208,7 +211,9 @@
     {:else if active === "settings"}
       <Settings />
     {:else if active === "help"}
-      <Help {portable} />
+      <Help {portable} welcome={() => openStep("welcome", "")} />
+    {:else if active === "welcome"}
+      <Welcome start={() => openStep("tools", "")} help={() => openStep("help", "")} />
     {:else if active === "portable"}
       <Portable />
     {/if}

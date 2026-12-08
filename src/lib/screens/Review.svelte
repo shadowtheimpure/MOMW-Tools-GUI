@@ -38,7 +38,7 @@
   let engine = $derived(locations?.engines.find((e) => e.id === locations?.engine) ?? null);
   let engineText = $derived(
     download
-      ? `${setup.download!.fileName} (will be extracted into the new folder)`
+      ? `${setup.download!.fileName} (will be unpacked into the new folder)`
       : engine
         ? `${engine.name}${portable ? " (will be copied)" : ""}`
         : "",
