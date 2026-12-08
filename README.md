@@ -25,6 +25,7 @@ What has been tested, and what hasn't, is in the [testing details](docs/TESTING.
 - Add the MOMW Tools Pack from a downloaded file. The app checks the file first, and then checks that the tools start.
 - Sign in to Nexus Mods on its website, with a Premium or a Free account. The key is kept in your system's password storage, never in a mod list's folder.
 - Choose a mod list, then review your choices before anything is created.
+- Follow the steps in the menu. Finished steps are ticked, and a Continue button goes to the next one.
 - Use OpenMW from a folder, a zip file, its Windows installer, or its macOS .dmg file. The app takes OpenMW out of these without running anything.
 - Continue a setup that was stopped partway.
 
@@ -32,7 +33,7 @@ What has been tested, and what hasn't, is in the [testing details](docs/TESTING.
 
 - **Standard** uses the OpenMW and Morrowind you already have.
   - Have several Standard lists. The app shows which one is active, and Configure switches between them.
-- **Portable** keeps OpenMW, Morrowind, the tools, mods, settings and saves in one folder.
+- **Portable** (recommended) keeps OpenMW, Morrowind, the tools, mods, settings and saves in one folder.
   - Move the folder to another drive, or copy it to another computer with the same system (Windows or Linux).
   - Start the game without this app, using `Play.cmd` on Windows or `play.sh` on Linux.
 
@@ -40,6 +41,7 @@ What has been tested, and what hasn't, is in the [testing details](docs/TESTING.
 
 - See the download and install sizes first.
 - Install a whole list with a Premium account.
+- With a Premium account, set up a new list with one button: install, configure and check, one after the other.
 - Install with a Free account, clicking "Slow download" on each Nexus page.
 - See how many mods are downloaded out of the total.
 - See the speed of each file, and the total speed, in MB/s.

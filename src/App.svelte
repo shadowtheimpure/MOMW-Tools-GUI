@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api } from "./lib/api";
   import AppUpdate from "./lib/AppUpdate.svelte";
   import { appUpdate, checkAppUpdate } from "./lib/newVersion.svelte";
@@ -18,6 +18,8 @@
   import Review from "./lib/screens/Review.svelte";
   import Settings from "./lib/screens/Settings.svelte";
   import { checkUpdates } from "./lib/updates.svelte";
+  import { nextStep, progress, refreshProgress, stepStates } from "./lib/progress.svelte";
+  import { closeOneButton, oneButton, running as oneRunning, stopOneButton } from "./lib/oneButtonRun.svelte";
 
   // Onboarding steps from docs/PLAN.md §5.
   let portable = $state(false);
@@ -71,8 +73,56 @@
   let chosen = $state("");
   function openStep(step: string, id: string) {
     chosen = id;
+    if (id) progress.focus = id;
     active = step;
   }
+
+  // Ticks, and steps that can't be done yet.
+  let states = $derived(stepStates());
+  let upNext = $derived(progress.loaded ? nextStep() : "");
+  let upNextLabel = $derived(steps.find((s) => s.id === upNext)?.label ?? "");
+  // Ask again when the screen changes. Nexus only after its own screen, as
+  // that goes online.
+  let last = "";
+  $effect(() => {
+    const now = active;
+    if (!now) return;
+    const nexus = last === "nexus";
+    last = now;
+    void refreshProgress(nexus);
+  });
+  onMount(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    let was = false;
+    api
+      .onInstallRun((s) => {
+        if (was && !s.running) void refreshProgress();
+        was = s.running;
+      })
+      .then((u) => (gone ? u() : (stop = u)));
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  });
+
+  // The one-button setup moves through the screens by itself.
+  $effect(() => {
+    const stage = oneButton.stage;
+    const id = untrack(() => oneButton.id);
+    const screen = { install: "install", configure: "configure", done: "play" }[stage as string];
+    if (screen) untrack(() => openStep(screen, id));
+  });
+  const oneText = $derived(
+    oneButton.stage === "install"
+      ? "Step 1 of 3: downloading and installing the mods."
+      : oneButton.stage === "configure"
+        ? "Step 2 of 3: setting up OpenMW for the mods."
+        : oneButton.stage === "done"
+          ? "Step 3 of 3: check the results below, then click Play."
+          : `It didn't finish: ${oneButton.message} You can carry on step by step from here.`,
+  );
 </script>
 
 <div class="shell">
@@ -84,17 +134,24 @@
         <div class="muted small">for Modding-OpenMW.com lists</div>
       </div>
     </div>
+    {#if upNext && upNext !== active && !oneRunning()}
+      <button class="primary continue" onclick={() => openStep(upNext, "")}>Continue: {upNextLabel}</button>
+    {/if}
     <nav>
       <button class:active={active === "home"} onclick={() => openStep("home", "")}>
         <span class="num">≡</span>
         My mod lists
       </button>
       {#each steps as step, i}
+        {@const st = states[step.id]}
         <button
           class:active={active === step.id}
+          class:done={st?.done}
+          class:later={st && !st.ready}
+          title={st?.why || (st?.done ? "Done" : "")}
           onclick={() => openStep(step.id, "")}
         >
-          <span class="num">{i + 1}</span>
+          <span class="num">{st?.done ? "✓" : i + 1}</span>
           {step.label}
         </button>
       {/each}
@@ -111,6 +168,19 @@
   </aside>
 
   <main>
+    {#if oneButton.stage}
+      <div class="msg one {oneButton.stage === 'failed' ? 'warn' : oneButton.stage === 'done' ? 'ok' : ''}">
+        <div>
+          <strong>Setting up “{oneButton.name}” with one button.</strong>
+          {oneText}
+        </div>
+        {#if oneRunning()}
+          <button onclick={stopOneButton}>Stop</button>
+        {:else}
+          <button onclick={closeOneButton}>Close</button>
+        {/if}
+      </div>
+    {/if}
     {#if active === "home"}
       <MyLists {portable} setupNext={() => openStep("locations", "")} open={openStep} add={() => openStep("list", "")} chooseMods={(id) => openStep("mods", id)} ownMods={(id) => openStep("own", id)} />
     {:else if active === "own"}
@@ -210,6 +280,24 @@
   nav button.active .num {
     border-color: var(--accent);
     color: var(--accent);
+  }
+  nav button.done .num {
+    border-color: var(--ok);
+    color: var(--ok);
+  }
+  nav button.later {
+    color: var(--muted);
+  }
+  .continue {
+    margin: 0 4px;
+  }
+  .one {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+    white-space: normal;
   }
   .foot {
     margin-top: auto;

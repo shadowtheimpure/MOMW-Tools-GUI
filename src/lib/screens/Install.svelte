@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { hasUpdate, updates } from "../updates.svelte";
+  import OneButton from "../OneButton.svelte";
   import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
   import {
     api,
@@ -176,6 +177,10 @@
           Version {updates.found[current.id].latest} is available. You have {current.installedVersion}. Get the details
           first, then install, then run Configure.
         </div>
+      {/if}
+      {#if !current.installedVersion && current.next === "install"}
+        {#key current.id}<OneButton list={current} />{/key}
+        <p class="muted">Or do it step by step:</p>
       {/if}
       <div class="card">
         <h2>1. Get the list's details</h2>

@@ -119,6 +119,7 @@ Tested only by Claude:
 
 ## Not tested yet
 
+- The one-button setup for Premium accounts, and the ticks and Continue button in the menu (new, only looked at by Claude on a fresh start)
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files

@@ -5,11 +5,14 @@
     errorText,
     formatBytes,
     type CopyProgress,
+    type ListedInstance,
     type Locations,
     type PortablePlan,
     type StandardPlan,
   } from "../api";
   import { reset, setup, target } from "../setup.svelte";
+  import OneButton from "../OneButton.svelte";
+  import { progress as steps } from "../progress.svelte";
 
   // Copied once: these can't change while this screen is open.
   const folder = target();
@@ -29,6 +32,7 @@
   let progress = $state<CopyProgress | null>(null);
   let error = $state("");
   let done = $state("");
+  let created = $state<ListedInstance | null>(null);
 
   const ready = !!setup.list && !!folder;
   let engine = $derived(locations?.engines.find((e) => e.id === locations?.engine) ?? null);
@@ -95,14 +99,19 @@
     cancelling = false;
     progress = null;
     try {
+      let made: unknown;
       if (plan) {
         const folders = plan.folders.filter((f) => f.required || ticked[f.name]).map((f) => f.name);
-        await api.createPortable(folder, setup.name, setup.list.slug, folders, download, plan.resumes);
+        made = await api.createPortable(folder, setup.name, setup.list.slug, folders, download, plan.resumes);
       } else {
-        await api.createStandard(folder, setup.name, setup.list.slug);
+        made = await api.createStandard(folder, setup.name, setup.list.slug);
       }
       done = folder;
       reset();
+      const id = (made as { record?: { id?: string } } | null)?.record?.id ?? "";
+      steps.instances = await api.listInstances().catch(() => steps.instances);
+      created = steps.instances.find((i) => i.id === id) ?? null;
+      if (created) steps.focus = created.id;
     } catch (e) {
       error = errorText(e);
       // What was copied is kept, so this is now something to continue.
@@ -124,7 +133,10 @@
 
   {#if done}
     <div class="msg ok">Created {done}</div>
-    <div><button class="primary" onclick={next}>Next: Install</button></div>
+    {#if created}<OneButton list={created} />{/if}
+    <div class="row">
+      <button class:primary={!created} onclick={next}>{created ? "Or do it step by step: Install" : "Next: Install"}</button>
+    </div>
   {:else if !ready}
     <div class="msg warn">Choose a mod list and a folder first.</div>
   {:else}

@@ -29,7 +29,10 @@
   {#if topic === "start"}
     <div class="card">
       <h2>Getting started</h2>
-      <p>You need your own copy of Morrowind. Follow the numbered steps in the menu.</p>
+      <p>
+        You need your own copy of Morrowind. Follow the numbered steps in the menu, or click the Continue button at the
+        top of the menu to go to the next one. A tick shows a step that is done. Grey steps can't be done yet.
+      </p>
       <ol>
         <li><strong>Tools Pack:</strong> click Open download page and save the file. Then select it and click Install Tools Pack.</li>
         <li><strong>Nexus account:</strong> sign in. Most mods come from Nexus Mods.</li>
@@ -40,6 +43,11 @@
         <li><strong>Configure:</strong> sets up OpenMW to use the mods.</li>
         <li><strong>Check and play:</strong> checks the files, then starts the game.</li>
       </ol>
+      <p>
+        <strong>With a Premium Nexus account</strong>, you can do steps 6 to 8 with one button: after Create, click Set
+        up everything. It installs the mods, configures them and checks the list by itself. With a Free account, do the
+        steps one at a time.
+      </p>
       <p>You can stop at any step. My mod lists shows what is left to do.</p>
     </div>
   {:else if topic === "type"}
@@ -57,7 +65,7 @@
           </tbody>
         </table>
         <ul>
-          <li><strong>Pick Portable</strong> to keep a list separate or take it with you.</li>
+          <li><strong>Pick Portable</strong> (recommended) to keep a list separate or take it with you.</li>
           <li><strong>Pick Standard</strong> to save space and use the OpenMW you already have.</li>
         </ul>
       </div>
@@ -91,7 +99,7 @@
     <div class="card">
       <h2>Free or Premium</h2>
       <ul>
-        <li><strong>Premium:</strong> mods download by themselves.</li>
+        <li><strong>Premium:</strong> mods download by themselves, and you can set up a new list with one button.</li>
         <li>
           <strong>Free:</strong> Nexus pages open in your browser one at a time. Click Slow download on each. This works
           on Windows and Linux.

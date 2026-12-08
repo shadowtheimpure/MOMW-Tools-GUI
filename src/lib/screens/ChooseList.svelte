@@ -124,7 +124,7 @@
       <label class="choice">
         <input type="radio" name="mode" value="portable" disabled={!!setup.root} bind:group={setup.mode} />
         <span>
-          <strong>Portable</strong><br />
+          <strong>Portable</strong> <span class="recommended">(recommended)</span><br />
           <span class="muted">Puts OpenMW, Morrowind and the mods in one folder you can move.</span>
         </span>
       </label>
@@ -193,5 +193,9 @@
   }
   .path {
     overflow-wrap: anywhere;
+  }
+  .recommended {
+    color: var(--err);
+    font-weight: 600;
   }
 </style>
