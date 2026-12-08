@@ -467,7 +467,8 @@ export const api = {
   deleteEngine: (id: string) => invoke<Locations>("delete_engine", { id }),
   unusedEngines: () => invoke<EngineDeleteInfo[]>("unused_engines"),
   deleteUnusedEngine: (dir: string) => invoke<void>("delete_unused_engine", { dir }),
-  importEngine: (path: string) => invoke<Locations>("import_engine", { path }),
+  importEngine: (path: string, name: string) => invoke<Locations>("import_engine", { path, name }),
+  renameEngine: (id: string, name: string) => invoke<Locations>("rename_engine", { id, name }),
   cancelEngineImport: () => invoke<void>("cancel_engine_import"),
   onEngineImportProgress: (cb: (p: EngineImportProgress) => void): Promise<UnlistenFn> =>
     listen<EngineImportProgress>("engine-import-progress", (e) => cb(e.payload)),

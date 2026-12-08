@@ -80,6 +80,7 @@ pub fn run() {
             commands::add_engine,
             commands::use_engine,
             commands::forget_engine,
+            commands::rename_engine,
             commands::engine_delete_plan,
             commands::delete_engine,
             commands::unused_engines,

@@ -196,6 +196,20 @@ impl LocationStore {
         })
     }
 
+    /// Change the label shown for a copy.
+    pub fn rename_engine(&self, id: &str, name: &str) -> Result<Locations, String> {
+        let name = label(name)?;
+        if name.is_empty() {
+            return Err("Type a name.".into());
+        }
+        self.change(|s| {
+            let e =
+                s.engines.iter_mut().find(|e| e.id == id).ok_or("That copy of OpenMW isn't in the list.")?;
+            e.name = name;
+            Ok(())
+        })
+    }
+
     pub fn use_engine(&self, id: &str) -> Result<Locations, String> {
         self.change(|s| {
             if !s.engines.iter().any(|e| e.id == id) {
@@ -224,22 +238,26 @@ impl LocationStore {
     /// Check an archive, installer (opened with `tool`, which is 7-Zip) or
     /// disk image, extract it into the app's folder, and use it. The file
     /// itself is never changed.
+    /// `name` is the label shown for it; empty uses the folder's name.
     pub fn import_engine(
         &self,
         file: &Path,
         tool: &Path,
+        name: &str,
         on_progress: &mut dyn FnMut(ImportProgress),
     ) -> Result<Locations, String> {
-        self.import_with(file, tool, &dmg::MacDisk, on_progress)
+        self.import_with(file, tool, name, &dmg::MacDisk, on_progress)
     }
 
     fn import_with(
         &self,
         file: &Path,
         tool: &Path,
+        name: &str,
         disk: &dyn dmg::Disk,
         on_progress: &mut dyn FnMut(ImportProgress),
     ) -> Result<Locations, String> {
+        let name = label(name)?;
         if self.0.busy.swap(true, Ordering::SeqCst) {
             return Err("An import is already running.".into());
         }
@@ -288,7 +306,7 @@ impl LocationStore {
         };
         let info = engine::inspect(&target, self.0.os)?;
         let program = info.programs[0].clone();
-        self.save_engine(info, &program, "", true, Some(file_name))
+        self.save_engine(info, &program, &name, true, Some(file_name))
     }
 
     /// The app unpacked this copy into its own folder, and nothing about
@@ -390,6 +408,17 @@ impl LocationStore {
     pub fn os(&self) -> Os {
         self.0.os
     }
+}
+
+const MAX_LABEL: usize = 60;
+
+/// A label typed by the user, trimmed. Empty means "use the default".
+fn label(name: &str) -> Result<String, String> {
+    let name: String = name.trim().chars().filter(|c| !c.is_control()).collect();
+    if name.chars().count() > MAX_LABEL {
+        return Err(format!("Use a shorter name, up to {MAX_LABEL} letters."));
+    }
+    Ok(name)
 }
 
 /// Archive name without its ending, safe to use as a folder name.

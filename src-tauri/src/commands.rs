@@ -345,6 +345,11 @@ pub fn use_engine(store: State<'_, LocationStore>, id: String) -> Result<Locatio
 }
 
 #[tauri::command]
+pub fn rename_engine(store: State<'_, LocationStore>, id: String, name: String) -> Result<Locations, String> {
+    store.rename_engine(&id, &name)
+}
+
+#[tauri::command]
 pub fn forget_engine(store: State<'_, LocationStore>, id: String) -> Result<Locations, String> {
     store.forget_engine(&id)
 }
@@ -473,11 +478,12 @@ pub async fn import_engine(
     store: State<'_, LocationStore>,
     packs: State<'_, PackStore>,
     path: String,
+    name: Option<String>,
 ) -> Result<Locations, String> {
     let store = store.inner().clone();
     let tool = seven_zip(&packs);
     blocking(move || {
-        store.import_engine(&PathBuf::from(path), &tool, &mut |p| {
+        store.import_engine(&PathBuf::from(path), &tool, name.as_deref().unwrap_or(""), &mut |p| {
             let _ = app.emit("engine-import-progress", p);
         })
     })

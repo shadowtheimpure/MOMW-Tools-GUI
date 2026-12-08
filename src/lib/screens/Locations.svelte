@@ -46,6 +46,13 @@
   let deleting = $state<(EngineDeleteInfo & { id: string | null; name: string }) | null>(null);
   let deleteBusy = $state(false);
 
+  // A downloaded file waiting for a label before it's unpacked.
+  let pending = $state<{ path: string; fileName: string } | null>(null);
+  let importName = $state("");
+  // A saved copy being renamed.
+  let renaming = $state<string | null>(null);
+  let newName = $state("");
+
   let checkingZip = $state(false);
   let importing = $state(false);
   let progress = $state<EngineImportProgress | null>(null);
@@ -165,15 +172,48 @@
       }
       return;
     }
+    // Ask for a label first.
+    const fileName = p.split(/[\\/]/).pop() ?? p;
+    pending = { path: p, fileName };
+    importName = suggestName(fileName);
+  }
+
+  /** "OpenMW-0.51.0-Windows-x64.exe" -> "OpenMW 0.51.0". */
+  function suggestName(fileName: string): string {
+    const stem = fileName.replace(/( \(\d+\))?\.(tar\.gz|tgz|zip|exe|dmg)$/i, "");
+    const m = stem.match(/^(.*?)[-_ .]v?(\d+\.\d+(?:\.\d+)?)/i);
+    const name = m ? `${m[1].replace(/[-_]+/g, " ").trim()} ${m[2]}` : stem.replace(/[-_]+/g, " ");
+    return name
+      .replace(/\bopenmw\b/gi, "OpenMW")
+      .replace(/^(OpenMW )+/, "OpenMW ")
+      .trim()
+      .slice(0, 60);
+  }
+
+  async function importPending() {
+    if (!pending) return;
+    const p = pending.path;
+    pending = null;
+    engineError = "";
     importing = true;
     try {
-      locations = await api.importEngine(p);
+      locations = await api.importEngine(p, importName);
       if (foundFile?.path === p) foundFile = null;
     } catch (e) {
       engineError = errorText(e);
     } finally {
       importing = false;
       progress = null;
+    }
+  }
+
+  async function saveName(id: string) {
+    engineError = "";
+    try {
+      locations = await api.renameEngine(id, newName);
+      renaming = null;
+    } catch (e) {
+      engineError = errorText(e);
     }
   }
 
@@ -301,7 +341,7 @@
     {:else if intoPortable}
       <p>Select the file you downloaded to unpack it straight into your portable folder, or choose a folder to copy from.</p>
     {/if}
-    {#if foundFile && !importing && !checkingZip && !(intoPortable && setup.download)}
+    {#if foundFile && !importing && !checkingZip && !pending && !(intoPortable && setup.download)}
       <div class="confirm">
         <div>
           Found <strong>{foundFile.fileName}</strong>
@@ -316,11 +356,39 @@
       </div>
     {/if}
     {#if checkingZip}<p class="muted">Checking the file…</p>{/if}
+    {#if pending}
+      <div class="confirm">
+        <h3>Add this OpenMW download?</h3>
+        <div class="mono path">{pending.fileName}</div>
+        <label>
+          Name
+          <input bind:value={importName} maxlength="60" placeholder="For example: OpenMW 0.51.0, or the fork's name" />
+        </label>
+        <p class="muted small">
+          The name is shown in this list, so you can tell copies apart, such as the official OpenMW and a fork. You can
+          change it later.
+        </p>
+        <div class="row actions">
+          <button class="primary" onclick={importPending}>Unpack and use</button>
+          <button onclick={() => (pending = null)}>Cancel</button>
+        </div>
+      </div>
+    {/if}
+
 
     {#each locations?.engines ?? [] as e (e.id)}
       <div class="item">
         <div class="grow">
-          <strong>{e.name}</strong>
+          {#if renaming === e.id}
+            <form class="rename" onsubmit={(ev) => { ev.preventDefault(); void saveName(e.id); }}>
+              <input bind:value={newName} maxlength="60" aria-label="Name" />
+              <button class="primary" type="submit">Save</button>
+              <button type="button" onclick={() => (renaming = null)}>Cancel</button>
+            </form>
+          {:else}
+            <strong>{e.name}</strong>
+            <button class="link small" onclick={() => { renaming = e.id; newName = e.name; }}>Rename</button>
+          {/if}
           <span class="muted small">{e.version ?? "Unknown version"} · {e.program}</span>
           <div class="mono path muted">{e.dir}</div>
         </div>
@@ -537,6 +605,15 @@
     border: 1px solid var(--err);
   }
   .danger-box p {
+    margin: 0;
+  }
+  .rename {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .confirm p {
     margin: 0;
   }
   .unused {

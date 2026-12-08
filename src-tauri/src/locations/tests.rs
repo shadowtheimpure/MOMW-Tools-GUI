@@ -87,11 +87,19 @@ fn imports_zip_and_never_replaces_an_earlier_import() {
     let z = t.0.join("My Fork.zip");
     zip_of(&z, &["wrap/openmw.exe", "wrap/openmw.cfg", "wrap/resources/version", "outside.txt"]);
     let s = store(&t);
-    let first = s.import_engine(&z, Path::new(""), &mut |_| {}).unwrap();
+    let first = s.import_engine(&z, Path::new(""), "", &mut |_| {}).unwrap();
     let e = &first.engines[0];
     assert!(e.managed && e.dir.join("openmw.exe").is_file() && !e.dir.join("outside.txt").exists());
     assert_eq!((e.name.as_str(), e.version.as_deref()), ("My Fork", Some("0.52.0")));
-    let second = s.import_engine(&z, Path::new(""), &mut |_| {}).unwrap();
+    // A label can be given when importing, and changed later.
+    let l = s.import_engine(&z, Path::new(""), "  Fork for testing ", &mut |_| {}).unwrap();
+    let id = l.engines[1].id.clone();
+    assert_eq!(l.engines[1].name, "Fork for testing");
+    assert!(s.import_engine(&z, Path::new(""), &"x".repeat(61), &mut |_| {}).is_err());
+    assert_eq!(s.rename_engine(&id, "Base 0.52").unwrap().engines[1].name, "Base 0.52");
+    assert!(s.rename_engine(&id, "  ").is_err());
+    s.delete_engine(&id).unwrap();
+    let second = s.import_engine(&z, Path::new(""), "", &mut |_| {}).unwrap();
     assert_eq!(second.engines.len(), 2);
     assert_ne!(second.engines[0].dir, second.engines[1].dir);
     // Saved, and still there after a restart.
@@ -107,7 +115,7 @@ fn bad_archives_get_clear_messages() {
     let try_zip = |files: &[&str]| {
         let z = t.0.join("x.zip");
         zip_of(&z, files);
-        s.import_engine(&z, Path::new(""), &mut |_| {}).unwrap_err()
+        s.import_engine(&z, Path::new(""), "", &mut |_| {}).unwrap_err()
     };
     assert!(try_zip(&["a/openmw", "a/openmw.cfg", "a/resources/version"]).contains("Linux version"));
     assert!(try_zip(&["openmw/CMakeLists.txt", "openmw/apps/main.cpp"]).contains("source code"));
@@ -117,7 +125,7 @@ fn bad_archives_get_clear_messages() {
     let two = ["a/openmw.exe", "a/resources/version", "b/openmw.exe", "b/resources/version"];
     assert!(try_zip(&two).contains("more than one"));
     assert!(s
-        .import_engine(&t.0.join("OpenMW.msi"), Path::new(""), &mut |_| {})
+        .import_engine(&t.0.join("OpenMW.msi"), Path::new(""), "", &mut |_| {})
         .unwrap_err()
         .contains("installer"));
     assert!(s.snapshot().engines.is_empty());
@@ -194,7 +202,7 @@ fn real_archive() {
     let s = LocationStore::load(t.0.join("app"), platform.os);
     let file = PathBuf::from(std::env::var("MOMW_TEST_ARCHIVE").expect("set MOMW_TEST_ARCHIVE"));
     let tool = PathBuf::from(std::env::var("MOMW_TEST_7Z").unwrap_or_default());
-    let l = s.import_engine(&file, &tool, &mut |p| println!("{p:?}")).unwrap();
+    let l = s.import_engine(&file, &tool, "", &mut |p| println!("{p:?}")).unwrap();
     println!("{:#?}", l.engines);
     assert!(l.engines[0].dir.join("resources/vfs").is_dir());
 }
@@ -279,8 +287,9 @@ fn copies_openmw_out_of_a_disk_image() {
     let s = LocationStore::load(t.0.join("app"), Os::MacOs);
     let disk = FakeDisk::default();
     let mut last = (0, 0);
-    let l =
-        s.import_with(&image, Path::new(""), &disk, &mut |p| last = (p.done_bytes, p.total_bytes)).unwrap();
+    let l = s
+        .import_with(&image, Path::new(""), "", &disk, &mut |p| last = (p.done_bytes, p.total_bytes))
+        .unwrap();
     let e = &l.engines[0];
     assert!(e.managed && e.dir.ends_with("OpenMW-0.51.0-macOS-arm64/OpenMW.app/Contents/MacOS"));
     assert_eq!(
@@ -300,7 +309,7 @@ fn disk_image_problems_leave_nothing_behind() {
     let try_image = |name: &str, disk: &FakeDisk| {
         let image = t.0.join(format!("{name}.dmg"));
         fs::write(&image, "").unwrap();
-        let e = s.import_with(&image, Path::new(""), disk, &mut |_| {}).unwrap_err();
+        let e = s.import_with(&image, Path::new(""), "", disk, &mut |_| {}).unwrap_err();
         assert_eq!(disk.opened.get(), disk.closed.get(), "always closed again");
         assert!(nothing_left(&t), "{name}");
         e
@@ -319,7 +328,7 @@ fn disk_image_problems_leave_nothing_behind() {
 
     // Only on macOS.
     let win = store(&t);
-    let e = win.import_with(&t.0.join("stopped.dmg"), Path::new(""), &FakeDisk::default(), &mut |_| {});
+    let e = win.import_with(&t.0.join("stopped.dmg"), Path::new(""), "", &FakeDisk::default(), &mut |_| {});
     assert!(e.unwrap_err().contains("for macOS"));
 }
 
@@ -332,7 +341,7 @@ fn deletes_only_copies_the_app_unpacked() {
     let s = store(&t);
     s.add_engine(&t.0.join("mine"), "openmw.exe", "").unwrap();
     assert!(!s.has_imported("OpenMW-0.52.0-Windows-x64.zip"));
-    let l = s.import_engine(&z, Path::new(""), &mut |_| {}).unwrap();
+    let l = s.import_engine(&z, Path::new(""), "", &mut |_| {}).unwrap();
     assert!(s.has_imported("openmw-0.52.0-windows-x64.zip"));
     assert!(!s.has_imported("OpenMW-0.53.0-Windows-x64.zip"));
     let (own, unpacked) = (l.engines[0].clone(), l.engines[1].clone());
@@ -351,7 +360,7 @@ fn deletes_only_copies_the_app_unpacked() {
     assert!(z.is_file(), "the download stays");
 
     // A copy taken off the list earlier can still be deleted, but nothing else.
-    let l = s.import_engine(&z, Path::new(""), &mut |_| {}).unwrap();
+    let l = s.import_engine(&z, Path::new(""), "", &mut |_| {}).unwrap();
     let dir = l.engines[0].dir.clone();
     s.forget_engine(&l.engines[0].id).unwrap();
     assert_eq!(s.orphans().iter().map(|o| o.dir.clone()).collect::<Vec<_>>(), vec![dir.clone()]);

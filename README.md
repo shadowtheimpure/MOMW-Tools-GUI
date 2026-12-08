@@ -30,6 +30,7 @@ What has been tested, and what hasn't, is in the [testing details](docs/TESTING.
 - Use OpenMW from a folder, a zip file, its Windows installer, or its macOS .dmg file. The app takes OpenMW out of these without running anything.
 - Continue a setup that was stopped partway.
 - The app finds the Tools Pack and the OpenMW download in your Downloads folder.
+- Give each OpenMW you add a name, such as its version or a fork's name, and rename it later.
 - Delete a copy of OpenMW the app unpacked, unless a mod list still uses it. Your own OpenMW folders are only taken off the list.
 
 ### Two kinds of mod list
