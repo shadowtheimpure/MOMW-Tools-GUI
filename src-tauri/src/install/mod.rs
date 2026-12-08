@@ -562,7 +562,7 @@ fn all_finished(
     })
 }
 
-fn read_sizes(req: &Request<'_>) -> Option<Sizes> {
+pub(crate) fn read_sizes(req: &Request<'_>) -> Option<Sizes> {
     let raw = download_bytes(&req.umo.wanted(req.mod_list)?) as f64;
     // The same allowances umo uses.
     let download = raw * 1.2;

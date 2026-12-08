@@ -1,6 +1,7 @@
 <script lang="ts">
   // Setups and mod lists that aren't finished, shown on the first setup screen.
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { api, errorText, type ListedInstance, type UnfinishedSetup } from "../api";
   import { continueSetup } from "../setup.svelte";
 
@@ -60,7 +61,7 @@
   }
 </script>
 
-{#if error}<div class="msg err">{error}</div>{/if}
+{#if error}<ErrorBox text={error} />{/if}
 {#if setups.length || todo.length}
   <div class="card">
     <h2>Continue where you left off</h2>

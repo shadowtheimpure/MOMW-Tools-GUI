@@ -1,12 +1,15 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
   import {
     api,
     errorText,
+    formatAge,
     formatBytes,
     type EngineInfo,
+    type FoundArchive,
     type EngineImportProgress,
     type FoundGames,
     type Locations,
@@ -23,6 +26,8 @@
   let openmwReady = $derived(intoPortable && setup.download ? true : !!locations?.engine);
 
   let found = $state<FoundGames | null>(null);
+  // An OpenMW download in the Downloads folder.
+  let foundFile = $state<FoundArchive | null>(null);
   let download = $state<OpenmwDownload | null>(null);
   let searching = $state(true);
   let loadError = $state("");
@@ -66,6 +71,7 @@
       try {
         locations = await api.getLocations();
         download = await api.getOpenmwDownload();
+        foundFile = await api.findDownloadedOpenmw();
       } catch (e) {
         loadError = errorText(e);
       }
@@ -131,6 +137,10 @@
       ],
     });
     if (typeof p !== "string") return;
+    await useArchive(p);
+  }
+
+  async function useArchive(p: string) {
     engineError = "";
     picked = null;
     progress = null;
@@ -174,7 +184,7 @@
     <p class="muted">Tell the app where Morrowind and OpenMW are. Your existing folders are not changed.</p>
   </header>
 
-  {#if loadError}<div class="msg err">{loadError}</div>{/if}
+  {#if loadError}<ErrorBox text={loadError} />{/if}
 
   <div class="card">
     <h2>Morrowind</h2>
@@ -194,7 +204,7 @@
         <button onclick={() => useMorrowind(m.dir)}>Use this one</button>
       </div>
     {/each}
-    {#if morrowindError}<div class="msg err">{morrowindError}</div>{/if}
+    {#if morrowindError}<ErrorBox text={morrowindError} />{/if}
     <div class="row actions">
       <button onclick={async () => useMorrowind(await pickFolder("Select your Morrowind folder"))}>
         Select folder…
@@ -229,6 +239,16 @@
       </div>
     {:else if intoPortable}
       <p>Select the file you downloaded to unpack it straight into your portable folder, or choose a folder to copy from.</p>
+    {/if}
+    {#if foundFile && !openmwReady && !importing && !checkingZip}
+      <div class="confirm">
+        <div>
+          Found <strong>{foundFile.fileName}</strong>
+          <span class="muted">({formatBytes(foundFile.size)}, downloaded {formatAge(foundFile.modified)})</span> in your
+          Downloads folder.
+        </div>
+        <div><button class="primary" onclick={() => useArchive(foundFile!.path)}>Use this file</button></div>
+      </div>
     {/if}
     {#if checkingZip}<p class="muted">Checking the file…</p>{/if}
 
@@ -308,7 +328,7 @@
         </div>
       </div>
     {/if}
-    {#if engineError}<div class="msg err">{engineError}</div>{/if}
+    {#if engineError}<ErrorBox text={engineError} />{/if}
 
     <div class="row actions">
       <button

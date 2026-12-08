@@ -474,10 +474,15 @@ fn post_extract_fixups(dir: &Path, platform: &Platform) {
 
 /// Newest pack archive for this OS in `downloads`, if any.
 pub fn find_downloaded(downloads: &Path, os: Os) -> Option<FoundArchive> {
+    find_newest(downloads, &|name| is_pack_archive_name(name, os))
+}
+
+/// Newest non-empty file in `downloads` whose name `wanted` accepts.
+pub fn find_newest(downloads: &Path, wanted: &dyn Fn(&str) -> bool) -> Option<FoundArchive> {
     let mut best: Option<FoundArchive> = None;
     for entry in fs::read_dir(downloads).ok()?.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !is_pack_archive_name(&name, os) {
+        if !wanted(&name) {
             continue;
         }
         let Ok(meta) = entry.metadata() else { continue };

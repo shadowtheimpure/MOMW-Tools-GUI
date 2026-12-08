@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { hasUpdate, updates } from "../updates.svelte";
   import OneButton from "../OneButton.svelte";
   import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -148,7 +149,7 @@
     <p class="muted">Downloads and installs the mods. You can stop at any time and continue later. Files that are already downloaded are kept.</p>
   </header>
 
-  {#if error}<div class="msg err">{error}</div>{/if}
+  {#if error}<ErrorBox text={error} />{/if}
   {#if nexus && !nexus.signedIn}
     <div class="msg warn">Sign in on the “Nexus account” screen first.</div>
   {/if}
@@ -211,8 +212,9 @@
           <div class="msg warn">
             <p><strong>Updating this mod list could make your saved games unplayable.</strong></p>
             <p>
-              Finish your current game first, or copy your saves. A copy may not work with the updated mods either.
-              The app can't go back to the older mods.
+              The app copies your saves first, and you can put them back with Saved games… on My mod lists. But a
+              copy may not work with the updated mods either, and the app can't go back to the older mods. Finishing
+              your current game first is safest.
             </p>
             {#if current.saves}
               <button onclick={() => revealItemInDir(current!.saves!).catch((e) => (error = errorText(e)))}>
@@ -296,7 +298,11 @@
   {/if}
 
   {#if mine?.outcome && !running}
-    <div class="msg {mine.outcome.ok ? 'ok' : 'warn'}">{mine.outcome.message}</div>
+    {#if mine.outcome.ok}
+      <div class="msg ok">{mine.outcome.message}</div>
+    {:else}
+      <ErrorBox text={mine.outcome.message} kind="warn" />
+    {/if}
     {#if mine.outcome.ok && mine.kind === "install"}
       <div><button class="primary" onclick={() => next(chosen)}>Next: Configure</button></div>
     {/if}

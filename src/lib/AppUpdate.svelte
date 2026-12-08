@@ -1,6 +1,7 @@
 <script lang="ts">
   // Asks whether to update this app.
   import { onMount } from "svelte";
+  import ErrorBox from "./ErrorBox.svelte";
   import { listen } from "@tauri-apps/api/event";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { api, errorText } from "./api";
@@ -74,7 +75,7 @@
 >
   <h2 id="app-update-title">Version {offer.version} is available</h2>
   <p>You have version {offer.current} of MOMW Tools GUI.</p>
-  {#if error}<div class="msg err">{error}</div>{/if}
+  {#if error}<ErrorBox text={error} />{/if}
 
   {#if working}
     {#if total && done === total}

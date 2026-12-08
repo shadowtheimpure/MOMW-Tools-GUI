@@ -1,6 +1,7 @@
 <script lang="ts">
   // Offers the one-button setup for a mod list that isn't installed yet.
   import { onMount } from "svelte";
+  import ErrorBox from "./ErrorBox.svelte";
   import { api, errorText, type ListedInstance, type NexusStatus } from "./api";
   import { startOneButton } from "./oneButtonRun.svelte";
 
@@ -32,7 +33,7 @@
     Gets the list's details, downloads and installs all the mods, sets up OpenMW for them, then checks the list. You don't need to do anything
     while it runs. Large lists can take hours, depending on your connection.
   </p>
-  {#if error}<div class="msg err">{error}</div>{/if}
+  {#if error}<ErrorBox text={error} />{/if}
   {#if nexus && !premium}
     <div class="msg warn">
       <p>

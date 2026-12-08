@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { open as pick } from "@tauri-apps/plugin-dialog";
   import { revealItemInDir } from "@tauri-apps/plugin-opener";
   import {
@@ -13,6 +14,7 @@
   } from "../api";
   import { checkUpdates, hasUpdate, updates } from "../updates.svelte";
   import StorageBox from "./Storage.svelte";
+  import SaveCopies from "./SaveCopies.svelte";
   import Unfinished from "./Unfinished.svelte";
 
   type Step = ListedInstance["next"];
@@ -45,6 +47,7 @@
   let understood = $state(false);
   let typed = $state("");
   let storage = $state("");
+  let saveCopies = $state("");
   let working = $state(false);
   let checking = $state(false);
 
@@ -191,7 +194,7 @@
     <div><button disabled={checking} onclick={check}>{checking ? "Checking…" : "Check for updates"}</button></div>
   {/if}
 
-  {#if error}<div class="msg err">{error}</div>{/if}
+  {#if error}<ErrorBox text={error} />{/if}
   {#if done}<div class="msg ok">{done}</div>{/if}
 
   <Unfinished {setupNext} {open} setupsOnly />
@@ -311,6 +314,8 @@
             <button disabled={working} onclick={() => (deleting = "")}>Cancel</button>
           </div>
         </div>
+      {:else if saveCopies === i.id}
+        <SaveCopies list={i} busy={jobHere(i.id) || playingHere(i.id)} close={() => (saveCopies = "")} />
       {:else if storage === i.id}
         <StorageBox list={i} busy={!!job?.running} close={() => (storage = "")} />
       {:else}
@@ -324,6 +329,7 @@
             <button disabled={jobHere(i.id) || playingHere(i.id)} onclick={() => chooseMods(i.id)}>Choose mods…</button>
             <button disabled={jobHere(i.id) || playingHere(i.id)} onclick={() => ownMods(i.id)}>My own mods…</button>
             <button disabled={!!job?.running} onclick={() => (storage = i.id)}>Storage…</button>
+            <button onclick={() => (saveCopies = i.id)}>Saved games…</button>
           {/if}
           <button
             disabled={jobHere(i.id) || playingHere(i.id)}

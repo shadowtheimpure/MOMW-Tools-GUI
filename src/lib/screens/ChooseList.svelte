@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { api, errorText, type ModList } from "../api";
@@ -78,7 +79,7 @@
   <Unfinished setupNext={next} open={openStep} />
 
   {#if error}
-    <div class="msg err">{error}</div>
+    <ErrorBox text={error} />
     <div><button onclick={load}>Try again</button></div>
   {/if}
 

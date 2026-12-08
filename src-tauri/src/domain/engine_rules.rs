@@ -226,3 +226,37 @@ pub fn download_steps(p: &Platform) -> Vec<String> {
         ]),
     }
 }
+
+/// Whether a file name looks like the official OpenMW download for this
+/// system, as named on its GitHub releases (0.51.0).
+pub fn is_openmw_download(name: &str, p: &Platform) -> bool {
+    let n = name.to_lowercase();
+    if !n.starts_with("openmw") || n.contains("debug") {
+        return false;
+    }
+    match p.os {
+        Os::Windows => n.ends_with("windows-x64.exe") || n.ends_with("win64.exe"),
+        Os::Linux => n.ends_with("linux-64bit.tar.gz"),
+        Os::MacOs => n.ends_with(if p.arch == Arch::Arm64 { "macos-arm64.dmg" } else { "macos-x86_64.dmg" }),
+    }
+}
+
+#[cfg(test)]
+mod download_name_tests {
+    use super::*;
+
+    #[test]
+    fn knows_the_official_downloads() {
+        let win = Platform { os: Os::Windows, arch: Arch::Amd64 };
+        let linux = Platform { os: Os::Linux, arch: Arch::Amd64 };
+        let mac = Platform { os: Os::MacOs, arch: Arch::Arm64 };
+        assert!(is_openmw_download("OpenMW-0.51.0-Windows-x64.exe", &win));
+        assert!(!is_openmw_download("OpenMW-0.51.0-Windows-x64.exe", &linux));
+        assert!(!is_openmw_download("openmw-0.51.0-Linux-64BitRelease.tar.gz", &linux));
+        assert!(is_openmw_download("openmw-0.51.0-Linux-64Bit.tar.gz", &linux));
+        assert!(!is_openmw_download("openmw-0.51.0-Linux-64Bit-debug.tar.gz", &linux));
+        assert!(is_openmw_download("OpenMW-0.51.0-macOS-arm64.dmg", &mac));
+        assert!(!is_openmw_download("OpenMW-0.51.0-macOS-x86_64.dmg", &mac));
+        assert!(!is_openmw_download("momw-tools-pack-windows.zip", &win));
+    }
+}

@@ -29,6 +29,7 @@ What has been tested, and what hasn't, is in the [testing details](docs/TESTING.
 - Follow the steps in the menu. Finished steps are ticked, and a Continue button goes to the next one.
 - Use OpenMW from a folder, a zip file, its Windows installer, or its macOS .dmg file. The app takes OpenMW out of these without running anything.
 - Continue a setup that was stopped partway.
+- The app finds the Tools Pack and the OpenMW download in your Downloads folder.
 
 ### Two kinds of mod list
 
@@ -40,7 +41,7 @@ What has been tested, and what hasn't, is in the [testing details](docs/TESTING.
 
 ### Installing mods
 
-- See the download and install sizes first.
+- See the download and install sizes first. The app checks there is enough free space before it installs.
 - Install a whole list with a Premium account.
 - With a Premium account, set up a new list with one button: get the details, install, configure and check, one after the other.
 - Install with a Free account, clicking "Slow download" on each Nexus page.
@@ -52,6 +53,7 @@ What has been tested, and what hasn't, is in the [testing details](docs/TESTING.
 
 - Set up OpenMW for the list with MOMW Configurator.
 - Go back to your earlier settings.
+- Saved games are copied before an update or Configure, and can be put back.
 - Leave missing files out of the load order.
 - Prepare walking paths for characters.
 - Check the list before playing, and run a full check with OpenMW-Validator.
@@ -75,6 +77,7 @@ The [customizing guide](docs/CUSTOMIZING.md) explains how to do this, step by st
 - Choose a default folder for new lists, and check for updates when the app opens.
 - Be told about new versions of this app, and update it from inside the app.
 - Read the built-in help without the internet.
+- Errors say what to do, and can be copied for a bug report with personal details taken out.
 
 ## Linux notes
 

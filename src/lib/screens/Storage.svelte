@@ -1,6 +1,7 @@
 <script lang="ts">
   // Space used by one mod list, and deleting its downloads.
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { api, errorText, formatBytes, type ListedInstance, type Storage } from "../api";
 
   let { list, busy, close }: { list: ListedInstance; busy: boolean; close: () => void } = $props();
@@ -40,7 +41,7 @@
 </script>
 
 <div class="box">
-  {#if error}<div class="msg err">{error}</div>{/if}
+  {#if error}<ErrorBox text={error} />{/if}
   {#if done}<div class="msg ok">{done}</div>{/if}
   {#if info}
     <table class="kv">

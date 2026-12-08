@@ -176,7 +176,16 @@
       <p>It is safest to finish your game before you change a list.</p>
     </div>
     <div class="card">
-      <h2>Copying them</h2>
+      <h2>Copies the app makes</h2>
+      <p>
+        Before an update or Configure, the app copies the list's saved games. The newest three copies are kept. To put one
+        back, click Saved games… on My mod lists, then Put back… next to the copy. Saves with the same name are replaced,
+        later saves are kept, and your saves as they are now are copied first.
+      </p>
+      <p>A copy may still need the mods it was made with.</p>
+    </div>
+    <div class="card">
+      <h2>Copying them yourself</h2>
       <ol>
         <li>Close the game.</li>
         {#if portable}

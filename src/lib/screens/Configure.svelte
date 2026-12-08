@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { revealItemInDir } from "@tauri-apps/plugin-opener";
   import {
     api,
@@ -124,7 +125,7 @@
     <p class="muted">Sets up OpenMW to use the mods: their order, settings and patches.</p>
   </header>
 
-  {#if error}<div class="msg err lines">{error}</div>{/if}
+  {#if error}<ErrorBox text={error} lines />{/if}
   {#if done}<div class="msg ok">{done}</div>{/if}
 
   <div class="card">
@@ -192,7 +193,11 @@
     {/if}
 
     {#if mine?.outcome && !running && !done}
-      <div class="msg lines {mine.outcome.ok ? 'ok' : 'warn'}">{mine.outcome.message}</div>
+      {#if mine.outcome.ok}
+        <div class="msg lines ok">{mine.outcome.message}</div>
+      {:else}
+        <ErrorBox text={mine.outcome.message} kind="warn" lines />
+      {/if}
     {/if}
 
     {#if current.next === "play" && !running}

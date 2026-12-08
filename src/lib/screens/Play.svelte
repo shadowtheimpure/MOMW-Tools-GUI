@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { revealItemInDir } from "@tauri-apps/plugin-opener";
   import { api, errorText, type ConfigureState, type Found, type ListedInstance, type PlaySnapshot } from "../api";
 
@@ -108,7 +109,7 @@
     <p class="muted">Checks that everything is there, then starts the game.</p>
   </header>
 
-  {#if error}<div class="msg err">{error}</div>{/if}
+  {#if error}<ErrorBox text={error} />{/if}
 
   <div class="card">
     <h2>Mod list</h2>

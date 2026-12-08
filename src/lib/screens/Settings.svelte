@@ -1,6 +1,7 @@
 <script lang="ts">
   // The app's own settings. Each change is saved at once.
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
   import { api, errorText, type AppInfo, type Settings } from "../api";
@@ -68,7 +69,7 @@
     <p class="muted">Changes are saved right away.</p>
   </header>
 
-  {#if error}<div class="msg err">{error}</div>{/if}
+  {#if error}<ErrorBox text={error} />{/if}
   {#if done}<div class="msg ok">{done}</div>{/if}
 
   {#if settings}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import {
     api,
     errorText,
@@ -227,7 +228,7 @@
     {/if}
   {/if}
 
-  {#if error}<div class="msg err">{error}</div>{/if}
+  {#if error}<ErrorBox text={error} />{/if}
 </section>
 
 <style>

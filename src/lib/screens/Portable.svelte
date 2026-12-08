@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { revealItemInDir } from "@tauri-apps/plugin-opener";
   import { api, errorText, type CheckReport, type ListedInstance } from "../api";
@@ -53,7 +54,7 @@
     <p class="muted">To make a new one, start on the “Choose a mod list” screen.</p>
   </header>
 
-  {#if error}<div class="msg err">{error}</div>{/if}
+  {#if error}<ErrorBox text={error} />{/if}
 
   <div class="card">
     {#each instances as i (i.id)}

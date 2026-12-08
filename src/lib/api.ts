@@ -157,6 +157,16 @@ export interface ListedInstance {
   saves: string | null;
 }
 
+/** A copy of a mod list's saved games. */
+export interface SaveCopy {
+  id: string;
+  madeAt: number;
+  files: number;
+  bytes: number;
+  /** What it was made before: "Configure", "Update" or putting back a copy. */
+  reason: string;
+}
+
 /** What deleting a mod list would remove. */
 export interface DeletePlan {
   paths: string[];
@@ -374,6 +384,9 @@ export const api = {
   /** Takes it out of the app; its files stay. */
   forgetInstance: (id: string) => invoke<void>("forget_instance", { id }),
   deletePlan: (id: string) => invoke<DeletePlan>("delete_plan", { id }),
+  listSaveCopies: (id: string) => invoke<SaveCopy[]>("list_save_copies", { id }),
+  /** Puts a copy back; the current saves are copied first. */
+  restoreSaveCopy: (id: string, copy: string) => invoke<void>("restore_save_copy", { id, copy }),
   /** Deletes its files for good. */
   deleteInstance: (id: string) => invoke<void>("delete_instance", { id }),
   openPortable: (path: string) => invoke<unknown>("open_portable", { path }),
@@ -452,6 +465,9 @@ export const api = {
   getPackStatus: () => invoke<PackStatus>("get_pack_status"),
   findDownloadedPack: () => invoke<FoundArchive | null>("find_downloaded_pack"),
   getDownloadsDir: () => invoke<string | null>("get_downloads_dir"),
+  findDownloadedOpenmw: () => invoke<FoundArchive | null>("find_downloaded_openmw"),
+  /** Versions, system and the last task, with personal details taken out. */
+  bugReport: () => invoke<string>("bug_report"),
   inspectPackArchive: (path: string) => invoke<InspectResult>("inspect_pack_archive", { path }),
   installPackArchive: (path: string) => invoke<InstalledPack>("install_pack_archive", { path }),
   cancelPackInstall: () => invoke<void>("cancel_pack_install"),

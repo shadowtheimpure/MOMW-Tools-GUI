@@ -1,6 +1,7 @@
 <script lang="ts">
   // Turn mods of one list on or off.
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { api, errorText, type ListedInstance, type ModChoice } from "../api";
 
@@ -74,7 +75,7 @@
     <p class="muted">Untick the mods you don't want. You can turn them on again at any time.</p>
   </header>
 
-  {#if error}<div class="msg err">{error}</div>{/if}
+  {#if error}<ErrorBox text={error} />{/if}
   {#if done}<div class="msg ok">{done}</div>{/if}
 
   {#if loading}

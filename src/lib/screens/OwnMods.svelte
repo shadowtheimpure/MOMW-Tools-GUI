@@ -1,6 +1,7 @@
 <script lang="ts">
   // Add the user's own mods to one list, and choose where they load.
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { api, errorText, type ListedInstance, type ModChoice, type OwnMod } from "../api";
 
@@ -119,7 +120,7 @@
       It opens .zip, .7z and .rar files.</p>
   </header>
 
-  {#if error}<div class="msg err">{error}</div>{/if}
+  {#if error}<ErrorBox text={error} />{/if}
   {#if done}<div class="msg ok">{done}</div>{/if}
   {#if working}<div class="msg">{working}</div>{/if}
   {#if problems.length}

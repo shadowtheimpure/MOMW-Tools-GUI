@@ -190,6 +190,15 @@ pub fn find_downloaded_pack(app: AppHandle, store: State<'_, PackStore>) -> Opti
     pack::find_downloaded(&downloads, store.platform.os)
 }
 
+/// Newest official OpenMW download for this system in the user's Downloads
+/// folder, if any.
+#[tauri::command]
+pub fn find_downloaded_openmw(app: AppHandle, store: State<'_, PackStore>) -> Option<FoundArchive> {
+    let downloads = app.path().download_dir().ok()?;
+    let p = store.platform;
+    pack::find_newest(&downloads, &|n| crate::domain::engine_rules::is_openmw_download(n, &p))
+}
+
 #[tauri::command]
 pub fn get_downloads_dir(app: AppHandle) -> Option<String> {
     app.path().download_dir().ok().map(|p| p.to_string_lossy().into_owned())
@@ -746,6 +755,95 @@ pub async fn forget_instance(
     blocking(move || i.store.forget(&id)).await
 }
 
+/// Text for a bug report, with personal details taken out.
+#[tauri::command]
+pub async fn bug_report(
+    app: AppHandle,
+    jobs: State<'_, Jobs>,
+    instances: State<'_, Instances>,
+    locations: State<'_, LocationStore>,
+    packs: State<'_, PackStore>,
+) -> Result<String, String> {
+    let (jobs, instances, locations, packs) =
+        (jobs.inner().clone(), instances.inner().clone(), locations.inner().clone(), packs.inner().clone());
+    let version = app.package_info().version.to_string();
+    let home = app.path().home_dir().ok().map(|h| h.to_string_lossy().into_owned());
+    blocking(move || {
+        let mut os = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
+        if let Ok(release) = std::fs::read_to_string("/etc/os-release") {
+            if let Some(name) = release.lines().find_map(|l| l.strip_prefix("PRETTY_NAME=")) {
+                os += &format!(" ({})", name.trim_matches('"'));
+            }
+        }
+        let loc = locations.snapshot();
+        let openmw = loc
+            .engines
+            .iter()
+            .find(|e| Some(&e.id) == loc.engine.as_ref())
+            .map(|e| format!("{} {}", e.program, e.version.as_deref().unwrap_or("(unknown version)")));
+        // Kinds and states only: the user named the lists.
+        let lists = instances
+            .store
+            .list()
+            .iter()
+            .map(|l| {
+                format!(
+                    "{:?}, next: {:?}{}",
+                    l.mode,
+                    l.next,
+                    if l.problem.is_some() { ", has a problem" } else { "" }
+                )
+            })
+            .collect();
+        let s = jobs.snapshot();
+        let facts = crate::bugreport::Facts {
+            app: version,
+            os,
+            pack: packs.current().map(|p| p.version),
+            openmw,
+            lists,
+            job: s.kind.map(|k| format!("{k:?}{}", if s.running { " (still running)" } else { "" })),
+            outcome: s
+                .outcome
+                .as_ref()
+                .map(|o| format!("{} {}", if o.ok { "OK:" } else { "Failed:" }, o.message)),
+            details: s.outcome.map(|o| o.details).unwrap_or_default(),
+            log: s.log,
+        };
+        let user = std::env::var("USERNAME").or_else(|_| std::env::var("USER")).ok();
+        Ok(crate::bugreport::text(&facts, home.as_deref(), user.as_deref()))
+    })
+    .await
+}
+
+/// Copies of a mod list's saved games, newest first.
+#[tauri::command]
+pub async fn list_save_copies(
+    instances: State<'_, Instances>,
+    id: String,
+) -> Result<Vec<crate::instance::saves::SaveCopy>, String> {
+    let i = instances.inner().clone();
+    blocking(move || Ok(crate::instance::saves::list(&open_instance(&i, &id)?))).await
+}
+
+/// Put a copy of the saved games back. The current ones are copied first.
+#[tauri::command]
+pub async fn restore_save_copy(
+    jobs: State<'_, Jobs>,
+    games: State<'_, Games>,
+    instances: State<'_, Instances>,
+    id: String,
+    copy: String,
+) -> Result<(), String> {
+    refuse_while_playing(&games, &instances, &id)?;
+    let busy = jobs.snapshot();
+    if busy.running && busy.instance == id {
+        return Err("This mod list is being changed. Wait for that to finish.".into());
+    }
+    let i = instances.inner().clone();
+    blocking(move || crate::instance::saves::restore(&open_instance(&i, &id)?, &copy)).await
+}
+
 /// What deleting a mod list would remove. Changes nothing.
 #[tauri::command]
 pub async fn delete_plan(
@@ -987,6 +1085,10 @@ pub fn start_configure(
                 inst = create::add_tools(&instances.store, &inst, pack, jobs.stop_flag(), &mut |_| {})?;
                 jobs.update(|s| s.preparing = None);
             }
+            jobs.update(|s| s.preparing = Some("Copying your saved games first…".into()));
+            changed(jobs.snapshot());
+            crate::instance::saves::copy(&inst, "Configure")?;
+            jobs.update(|s| s.preparing = None);
             let none = PathBuf::new();
             let pack_dir = pack.as_ref().unwrap_or(&none);
             let skip = skip_plan(&inst)?;
@@ -1150,6 +1252,11 @@ fn install(
         return Err("Stopped.".into());
     }
     let mod_names = if kind == Kind::Install { mod_names(&list) } else { Default::default() };
+    // An update can change what the saved games need.
+    if kind == Kind::Install && update::installed(&inst).is_some() {
+        preparing(jobs, "Copying your saved games first…");
+        crate::instance::saves::copy(&inst, "Update")?;
+    }
     jobs.update(|s| s.preparing = None);
     let skip = skip_plan(&inst)?;
     let req = install::Request {
@@ -1164,6 +1271,9 @@ fn install(
         mod_names,
         skip: skip.as_ref(),
     };
+    if kind == Kind::Install {
+        check_space(&inst, &req)?;
+    }
     // Before umo, so a version that appears meanwhile isn't missed.
     let version = match kind {
         Kind::Details => lists::latest().ok().map(|(v, _)| v),
@@ -1174,6 +1284,33 @@ fn install(
         return Err("umo saved your Nexus key in this mod list's folder. Don't share the folder, and cancel the key on the Nexus website.".into());
     }
     result
+}
+
+/// Stop before installing if the rest of the mods won't fit.
+fn check_space(inst: &crate::instance::Instance, req: &install::Request<'_>) -> Result<(), String> {
+    let Some(sizes) = install::read_sizes(req) else { return Ok(()) };
+    let p = inst.paths();
+    let have = (crate::downloads::folder_bytes(&p.downloads), crate::downloads::folder_bytes(&p.mods));
+    let free = |d: &std::path::Path| crate::instance::create::free_space(d).unwrap_or(u64::MAX);
+    let free = (free(&p.downloads), free(&p.mods));
+    let want = (sizes.download_bytes, sizes.mods_bytes);
+    match crate::downloads::space_problem(want, have, free, same_drive(&p.downloads, &p.mods)) {
+        Some(problem) => Err(problem),
+        None => Ok(()),
+    }
+}
+
+/// Whether two folders are on the same drive.
+fn same_drive(a: &std::path::Path, b: &std::path::Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if let (Ok(x), Ok(y)) = (std::fs::metadata(a), std::fs::metadata(b)) {
+            return x.dev() == y.dev();
+        }
+    }
+    let root = |p: &std::path::Path| p.components().next().map(|c| c.as_os_str().to_ascii_lowercase());
+    root(a) == root(b)
 }
 
 /// Look inside a downloaded OpenMW without extracting it.

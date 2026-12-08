@@ -1,6 +1,7 @@
 <script lang="ts">
   // Shown on the first start: what people need before they begin.
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { api, errorText } from "../api";
 
@@ -27,7 +28,7 @@
     </p>
   </header>
 
-  {#if error}<div class="msg err">{error}</div>{/if}
+  {#if error}<ErrorBox text={error} />{/if}
 
   <div class="card">
     <h2>Before you start, you need:</h2>

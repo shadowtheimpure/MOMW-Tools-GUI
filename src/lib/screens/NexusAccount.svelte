@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { api, errorText, type NexusStatus } from "../api";
 
@@ -90,7 +91,7 @@
     <p class="muted">Most mods are downloaded from Nexus Mods, so you need an account there. It can be free.</p>
   </header>
 
-  {#if error}<div class="msg err">{error}</div>{/if}
+  {#if error}<ErrorBox text={error} />{/if}
 
   {#if loading}
     <p class="muted">Checking…</p>

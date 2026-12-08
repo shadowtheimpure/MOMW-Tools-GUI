@@ -2,6 +2,7 @@
 //! See docs/PLAN.md for the architecture.
 
 mod appupdate;
+mod bugreport;
 mod commands;
 mod configure;
 mod domain;
@@ -63,6 +64,7 @@ pub fn run() {
             commands::stop_app_update,
             commands::get_pack_status,
             commands::find_downloaded_pack,
+            commands::find_downloaded_openmw,
             commands::get_downloads_dir,
             commands::inspect_pack_archive,
             commands::install_pack_archive,
@@ -90,6 +92,9 @@ pub fn run() {
             commands::forget_instance,
             commands::delete_plan,
             commands::delete_instance,
+            commands::bug_report,
+            commands::list_save_copies,
+            commands::restore_save_copy,
             commands::check_updates,
             commands::validate_instance,
             commands::get_own,

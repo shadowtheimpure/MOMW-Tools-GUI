@@ -126,6 +126,7 @@ Tested only by Claude:
 
 ## Not tested yet
 
+- New in 0.10.7, tested only by Claude with automated tests and pretend data: finding the OpenMW download, copies of saved games and putting them back, the free space check before installing, and error advice with bug-report details.
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files

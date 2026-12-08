@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import ErrorBox from "../ErrorBox.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
   import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -176,7 +177,7 @@
   </header>
 
   {#if loadError}
-    <div class="msg err">{loadError}</div>
+    <ErrorBox text={loadError} />
   {/if}
 
   {#if platform?.supportError}
@@ -210,7 +211,7 @@
           {/each}
         {/if}
       {/if}
-      {#if smokeError}<div class="msg err">{smokeError}</div>{/if}
+      {#if smokeError}<ErrorBox text={smokeError} />{/if}
     </div>
 
     <details class="card">
@@ -283,7 +284,7 @@
           <p class="muted">Checking the file… This takes a few seconds.</p>
         {/if}
         {#if inspectError}
-          <div class="msg err">{inspectError}</div>
+          <ErrorBox text={inspectError} />
         {/if}
 
         {#if inspection}
@@ -334,7 +335,7 @@
               </div>
             {/if}
             {#if installError}
-              <div class="msg err">{installError}</div>
+              <ErrorBox text={installError} />
             {/if}
           </div>
         {/if}

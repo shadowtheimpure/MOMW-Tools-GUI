@@ -115,7 +115,7 @@ fn archives(cache: &Path) -> Vec<Archive> {
     out
 }
 
-fn folder_bytes(dir: &Path) -> u64 {
+pub fn folder_bytes(dir: &Path) -> u64 {
     let mut total = 0;
     for e in fs::read_dir(dir).into_iter().flatten().flatten() {
         let Ok(m) = fs::symlink_metadata(e.path()) else { continue };
@@ -126,6 +126,33 @@ fn folder_bytes(dir: &Path) -> u64 {
         }
     }
     total
+}
+
+/// Spare room kept free, so the drive isn't filled to the last byte.
+const SPARE: u64 = 512 * 1024 * 1024;
+
+/// Whether the rest of an install fits, from umo's size estimates. Returns
+/// what to tell the user if it doesn't. `free` is per folder; `same` means
+/// both folders are on one drive.
+pub fn space_problem(want: (u64, u64), have: (u64, u64), free: (u64, u64), same: bool) -> Option<String> {
+    let need = (want.0.saturating_sub(have.0), want.1.saturating_sub(have.1));
+    let gb = |b: u64| format!("{:.1} GB", b as f64 / 1024f64.powi(3));
+    let short = |need: u64, free: u64| need + SPARE > free;
+    let tell = |need: u64, free: u64| {
+        format!(
+            "There isn't enough free space. The mods still need about {}, but only {} is free. Free some space, or delete old downloads with Storage… on My mod lists, then try again.",
+            gb(need),
+            gb(free)
+        )
+    };
+    if same {
+        let n = need.0 + need.1;
+        return short(n, free.1).then(|| tell(n, free.1));
+    }
+    if short(need.0, free.0) {
+        return Some(tell(need.0, free.0));
+    }
+    short(need.1, free.1).then(|| tell(need.1, free.1))
 }
 
 pub fn storage(mods: &Path, cache: &Path, records: Option<&Records>) -> Storage {
@@ -168,6 +195,21 @@ pub fn delete(cache: &Path, which: Which, records: Option<&Records>) -> Result<D
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn space_needed_counts_what_is_already_there() {
+        const G: u64 = 1024 * 1024 * 1024;
+        // 10 GB of downloads and 18 GB of mods, half already there.
+        let (want, half) = ((10 * G, 18 * G), (5 * G, 9 * G));
+        assert!(space_problem(want, half, (20 * G, 20 * G), true).is_none());
+        let msg = space_problem(want, half, (13 * G, 13 * G), true).unwrap();
+        assert!(msg.contains("14.0 GB") && msg.contains("13.0 GB"), "{msg}");
+        // On two drives, each needs its own part.
+        assert!(space_problem(want, half, (6 * G, 10 * G), false).is_none());
+        assert!(space_problem(want, half, (4 * G, 30 * G), false).is_some());
+        // More already there than the estimate: nothing more is needed.
+        assert!(space_problem(want, (11 * G, 20 * G), (G, G), true).is_none());
+    }
     use crate::instance::new_id;
 
     struct Temp(PathBuf);
