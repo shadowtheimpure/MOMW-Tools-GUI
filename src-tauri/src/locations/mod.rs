@@ -45,6 +45,23 @@ pub struct SavedEngine {
     pub managed: bool,
     #[serde(default)]
     pub warnings: Vec<String>,
+    /// The downloaded file it was unpacked from.
+    #[serde(default)]
+    pub source: Option<String>,
+    /// Unpacked into the app's own folder, so the app may delete its files.
+    #[serde(default)]
+    pub deletable: bool,
+}
+
+/// What deleting a copy of OpenMW would do.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineDeletePlan {
+    pub dir: PathBuf,
+    /// Bytes that will be deleted. 0 if the files are kept.
+    pub bytes: u64,
+    /// False for the user's own folders: they're only taken off the list.
+    pub files: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -107,6 +124,7 @@ impl LocationStore {
     pub fn snapshot(&self) -> Locations {
         let mut s = self.0.state.lock().unwrap().clone();
         for e in &mut s.engines {
+            e.deletable = self.files_deletable(e);
             if !e.dir.join(&e.program).is_file() {
                 e.warnings = vec!["This copy can't be found any more. Was it moved or deleted?".into()];
             }
@@ -144,7 +162,7 @@ impl LocationStore {
 
     /// Remember an engine and use it. Adding the same folder again updates it.
     pub fn add_engine(&self, picked: &Path, program: &str, name: &str) -> Result<Locations, String> {
-        self.save_engine(self.inspect_engine(picked)?, program, name, false)
+        self.save_engine(self.inspect_engine(picked)?, program, name, false, None)
     }
 
     fn save_engine(
@@ -153,6 +171,7 @@ impl LocationStore {
         program: &str,
         name: &str,
         managed: bool,
+        source: Option<String>,
     ) -> Result<Locations, String> {
         if !info.programs.iter().any(|p| p == program) {
             return Err(format!("{program} isn't one of the game programs in this folder."));
@@ -167,8 +186,10 @@ impl LocationStore {
                 dir: info.dir,
                 program: program.into(),
                 version: info.version,
-                managed: managed || old.is_some_and(|e| e.managed),
+                managed: managed || old.as_ref().is_some_and(|e| e.managed),
                 warnings: info.warnings,
+                source: source.or_else(|| old.and_then(|e| e.source)),
+                deletable: false,
             });
             s.engine = Some(id);
             Ok(())
@@ -267,7 +288,103 @@ impl LocationStore {
         };
         let info = engine::inspect(&target, self.0.os)?;
         let program = info.programs[0].clone();
-        self.save_engine(info, &program, "", true)
+        self.save_engine(info, &program, "", true, Some(file_name))
+    }
+
+    /// The app unpacked this copy into its own folder, and nothing about
+    /// it is a link, so its files may be deleted.
+    fn files_deletable(&self, e: &SavedEngine) -> bool {
+        let engines = self.0.data_dir.join("engines");
+        e.managed
+            && e.dir.parent() == Some(engines.as_path())
+            && !e.dir.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'))
+            && fs::symlink_metadata(&e.dir).is_ok_and(|m| m.is_dir())
+            && fs::symlink_metadata(&engines).is_ok_and(|m| m.is_dir())
+    }
+
+    /// What deleting a copy would do. Changes nothing.
+    pub fn delete_plan(&self, id: &str) -> Result<EngineDeletePlan, String> {
+        let e = self.find(id)?;
+        let files = self.files_deletable(&e);
+        let bytes = if files { crate::downloads::folder_bytes(&e.dir) } else { 0 };
+        Ok(EngineDeletePlan { dir: e.dir, bytes, files })
+    }
+
+    /// Take a copy off the list and, if the app unpacked it, delete its
+    /// files. The user's own folders are never deleted.
+    pub fn delete_engine(&self, id: &str) -> Result<Locations, String> {
+        if self.0.busy.load(Ordering::SeqCst) {
+            return Err("OpenMW is being unpacked. Wait for that to finish.".into());
+        }
+        let e = self.find(id)?;
+        if self.files_deletable(&e) {
+            if let Err(x) = fs::remove_dir_all(&e.dir) {
+                if e.dir.exists() {
+                    return Err(format!(
+                        "Couldn't delete all of {}: {x}. Close OpenMW and anything showing that folder, then try again.",
+                        e.dir.display()
+                    ));
+                }
+            }
+        }
+        self.forget_engine(id)
+    }
+
+    /// Copies the app unpacked that are no longer on the list, such as ones
+    /// taken off it before they could be deleted. Halfway unpacks too.
+    pub fn orphans(&self) -> Vec<EngineDeletePlan> {
+        let engines = self.0.data_dir.join("engines");
+        let listed: Vec<PathBuf> =
+            self.0.state.lock().unwrap().engines.iter().map(|e| e.dir.clone()).collect();
+        let mut out: Vec<EngineDeletePlan> = fs::read_dir(&engines)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|d| !listed.contains(d) && fs::symlink_metadata(d).is_ok_and(|m| m.is_dir()))
+            .map(|dir| EngineDeletePlan { bytes: crate::downloads::folder_bytes(&dir), dir, files: true })
+            .collect();
+        out.sort_by(|a, b| a.dir.cmp(&b.dir));
+        out
+    }
+
+    /// Delete one of `orphans`.
+    pub fn delete_orphan(&self, dir: &Path) -> Result<(), String> {
+        if self.0.busy.load(Ordering::SeqCst) {
+            return Err("OpenMW is being unpacked. Wait for that to finish.".into());
+        }
+        if !self.orphans().iter().any(|o| o.dir == dir) {
+            return Err("That folder isn't an unused copy of OpenMW, so nothing was deleted.".into());
+        }
+        fs::remove_dir_all(dir).map_err(|x| {
+            format!(
+                "Couldn't delete all of {}: {x}. Close anything using that folder, then try again.",
+                dir.display()
+            )
+        })
+    }
+
+    fn find(&self, id: &str) -> Result<SavedEngine, String> {
+        let s = self.0.state.lock().unwrap();
+        s.engines
+            .iter()
+            .find(|e| e.id == id)
+            .cloned()
+            .ok_or_else(|| "That copy of OpenMW isn't in the list.".into())
+    }
+
+    /// A download was already unpacked into one of the saved copies.
+    pub fn has_imported(&self, file_name: &str) -> bool {
+        let stem = folder_name(file_name);
+        let s = self.0.state.lock().unwrap();
+        s.engines.iter().any(|e| {
+            if let Some(src) = &e.source {
+                return src.eq_ignore_ascii_case(file_name);
+            }
+            // Copies unpacked before the file name was kept.
+            let dir = e.dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            e.managed && (dir == stem || dir.strip_prefix(&stem).is_some_and(|r| r.starts_with(' ')))
+        })
     }
 
     pub fn os(&self) -> Os {

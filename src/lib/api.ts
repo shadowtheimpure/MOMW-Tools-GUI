@@ -119,6 +119,19 @@ export interface SavedEngine {
   version: string | null;
   managed: boolean;
   warnings: string[];
+  /** The downloaded file it was unpacked from. */
+  source: string | null;
+  /** The app unpacked it, so its files can be deleted. */
+  deletable: boolean;
+}
+
+export interface EngineDeleteInfo {
+  dir: string;
+  bytes: number;
+  /** False for the user's own folders: they're only taken off the list. */
+  files: boolean;
+  /** Mod lists that use it. It can't be deleted while there are any. */
+  usedBy: string[];
 }
 
 export interface Locations {
@@ -450,6 +463,10 @@ export const api = {
     invoke<Locations>("add_engine", { path, program, name }),
   useEngine: (id: string) => invoke<Locations>("use_engine", { id }),
   forgetEngine: (id: string) => invoke<Locations>("forget_engine", { id }),
+  engineDeletePlan: (id: string) => invoke<EngineDeleteInfo>("engine_delete_plan", { id }),
+  deleteEngine: (id: string) => invoke<Locations>("delete_engine", { id }),
+  unusedEngines: () => invoke<EngineDeleteInfo[]>("unused_engines"),
+  deleteUnusedEngine: (dir: string) => invoke<void>("delete_unused_engine", { dir }),
   importEngine: (path: string) => invoke<Locations>("import_engine", { path }),
   cancelEngineImport: () => invoke<void>("cancel_engine_import"),
   onEngineImportProgress: (cb: (p: EngineImportProgress) => void): Promise<UnlistenFn> =>

@@ -8,6 +8,7 @@
     errorText,
     formatAge,
     formatBytes,
+    type EngineDeleteInfo,
     type EngineInfo,
     type FoundArchive,
     type EngineImportProgress,
@@ -38,6 +39,12 @@
   let picked = $state<EngineInfo | null>(null);
   let program = $state("");
   let name = $state("");
+
+  // Copies the app unpacked that aren't on the list any more.
+  let unused = $state<EngineDeleteInfo[]>([]);
+  // A copy waiting for the user to confirm deleting it.
+  let deleting = $state<(EngineDeleteInfo & { id: string | null; name: string }) | null>(null);
+  let deleteBusy = $state(false);
 
   let checkingZip = $state(false);
   let importing = $state(false);
@@ -72,6 +79,7 @@
         locations = await api.getLocations();
         download = await api.getOpenmwDownload();
         foundFile = await api.findDownloadedOpenmw();
+        unused = await api.unusedEngines();
       } catch (e) {
         loadError = errorText(e);
       }
@@ -160,12 +168,40 @@
     importing = true;
     try {
       locations = await api.importEngine(p);
+      if (foundFile?.path === p) foundFile = null;
     } catch (e) {
       engineError = errorText(e);
     } finally {
       importing = false;
       progress = null;
     }
+  }
+
+  async function askDelete(id: string | null, name: string, info?: EngineDeleteInfo) {
+    engineError = "";
+    try {
+      deleting = { ...(info ?? (await api.engineDeletePlan(id!))), id, name };
+    } catch (e) {
+      engineError = errorText(e);
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deleting) return;
+    engineError = "";
+    deleteBusy = true;
+    try {
+      if (deleting.id) locations = await api.deleteEngine(deleting.id);
+      else await api.deleteUnusedEngine(deleting.dir);
+      deleting = null;
+    } catch (e) {
+      engineError = errorText(e);
+    } finally {
+      deleteBusy = false;
+    }
+    // A deleted copy's download can be offered again.
+    unused = await api.unusedEngines().catch(() => unused);
+    foundFile = await api.findDownloadedOpenmw().catch(() => foundFile);
   }
 
   async function change(action: Promise<Locations>) {
@@ -177,6 +213,31 @@
     }
   }
 </script>
+
+{#snippet deleteBox(d: EngineDeleteInfo & { id: string | null; name: string })}
+  <div class="confirm danger-box">
+    {#if d.usedBy.length}
+      <p>
+        <strong>{d.name}</strong> can't be deleted, because {d.usedBy.length === 1 ? "this mod list uses" : "these mod lists use"}
+        it: {d.usedBy.join(", ")}. Delete {d.usedBy.length === 1 ? "that list" : "those lists"} on My mod lists first,
+        or keep this copy.
+      </p>
+      <div><button onclick={() => (deleting = null)}>Close</button></div>
+    {:else}
+      <p>
+        Delete <strong>{d.name}</strong>? This deletes the folder below and everything in it ({formatBytes(d.bytes)}).
+        It can't be undone. The file you downloaded is kept, so you can add it again.
+      </p>
+      <div class="mono path">{d.dir}</div>
+      <div class="row">
+        <button class="danger" disabled={deleteBusy} onclick={confirmDelete}>
+          {deleteBusy ? "Deleting…" : "Delete for good"}
+        </button>
+        <button disabled={deleteBusy} onclick={() => (deleting = null)}>Cancel</button>
+      </div>
+    {/if}
+  </div>
+{/snippet}
 
 <section class="page">
   <header>
@@ -240,14 +301,18 @@
     {:else if intoPortable}
       <p>Select the file you downloaded to unpack it straight into your portable folder, or choose a folder to copy from.</p>
     {/if}
-    {#if foundFile && !openmwReady && !importing && !checkingZip}
+    {#if foundFile && !importing && !checkingZip && !(intoPortable && setup.download)}
       <div class="confirm">
         <div>
           Found <strong>{foundFile.fileName}</strong>
           <span class="muted">({formatBytes(foundFile.size)}, downloaded {formatAge(foundFile.modified)})</span> in your
-          Downloads folder.
+          Downloads folder.{openmwReady ? " It hasn't been added yet." : ""}
         </div>
-        <div><button class="primary" onclick={() => useArchive(foundFile!.path)}>Use this file</button></div>
+        <div>
+          <button class:primary={!openmwReady} onclick={() => useArchive(foundFile!.path)}>
+            {openmwReady ? "Add and use this file" : "Use this file"}
+          </button>
+        </div>
       </div>
     {/if}
     {#if checkingZip}<p class="muted">Checking the file…</p>{/if}
@@ -270,19 +335,51 @@
         <button onclick={() => revealItemInDir(e.dir).catch((x) => (engineError = errorText(x)))}>
           Show folder
         </button>
-        <button
-          class="danger"
-          title="Takes it off this list. Files are kept."
-          onclick={() => change(api.forgetEngine(e.id))}
-          disabled={importing}
-        >
-          Remove from list
-        </button>
+        {#if e.deletable}
+          <button
+            class="danger"
+            title="Deletes the copy the app unpacked. The file you downloaded is kept."
+            onclick={() => askDelete(e.id, e.name)}
+            disabled={importing || deleteBusy}
+          >
+            Delete…
+          </button>
+        {:else}
+          <button
+            class="danger"
+            title="Takes it off this list. Your folder and its files are kept."
+            onclick={() => change(api.forgetEngine(e.id))}
+            disabled={importing}
+          >
+            Remove from list
+          </button>
+        {/if}
       </div>
       {#each e.warnings as w}<div class="msg warn">{w}</div>{/each}
+      {#if deleting?.id === e.id}{@render deleteBox(deleting)}{/if}
     {:else}
       <p class="muted">Not chosen yet.</p>
     {/each}
+
+    {#if unused.length}
+      <h3 class="unused">Copies the app unpacked earlier that aren't on the list</h3>
+      {#each unused as u (u.dir)}
+        <div class="item">
+          <div class="grow">
+            <span class="muted small">{formatBytes(u.bytes)}</span>
+            <div class="mono path muted">{u.dir}</div>
+          </div>
+          <button
+            class="danger"
+            onclick={() => askDelete(null, "this copy", u)}
+            disabled={importing || deleteBusy}
+          >
+            Delete…
+          </button>
+        </div>
+        {#if deleting && !deleting.id && deleting.dir === u.dir}{@render deleteBox(deleting)}{/if}
+      {/each}
+    {/if}
 
     {#each newEngines as e}
       <div class="item">
@@ -435,5 +532,15 @@
   }
   .fork {
     margin: 10px 0 0;
+  }
+  .danger-box {
+    border: 1px solid var(--err);
+  }
+  .danger-box p {
+    margin: 0;
+  }
+  .unused {
+    margin: 14px 0 4px;
+    font-size: 14px;
   }
 </style>

@@ -230,7 +230,16 @@ pub fn download_steps(p: &Platform) -> Vec<String> {
 /// Whether a file name looks like the official OpenMW download for this
 /// system, as named on its GitHub releases (0.51.0).
 pub fn is_openmw_download(name: &str, p: &Platform) -> bool {
-    let n = name.to_lowercase();
+    let mut n = name.to_lowercase();
+    // A file downloaded twice is named like "OpenMW-0.51.0-win64 (1).exe".
+    if let Some(open) = n.rfind(" (") {
+        let rest = &n[open + 2..];
+        if let Some(close) = rest.find(')') {
+            if close > 0 && rest[..close].chars().all(|c| c.is_ascii_digit()) {
+                n = format!("{}{}", &n[..open], &rest[close + 1..]);
+            }
+        }
+    }
     if !n.starts_with("openmw") || n.contains("debug") {
         return false;
     }
@@ -258,5 +267,7 @@ mod download_name_tests {
         assert!(is_openmw_download("OpenMW-0.51.0-macOS-arm64.dmg", &mac));
         assert!(!is_openmw_download("OpenMW-0.51.0-macOS-x86_64.dmg", &mac));
         assert!(!is_openmw_download("momw-tools-pack-windows.zip", &win));
+        assert!(is_openmw_download("OpenMW-0.51.0-Windows-x64 (1).exe", &win));
+        assert!(!is_openmw_download("OpenMW-0.51.0-Windows-x64 (a).exe", &win));
     }
 }

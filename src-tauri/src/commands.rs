@@ -1,7 +1,7 @@
 //! Tauri commands exposed to the UI. Thin wrappers: real work lives in
 //! `pack` and `core`. Long-running work runs on a blocking thread.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -21,7 +21,7 @@ use crate::instance::create::{self, EngineChoice, EngineSource, Plan};
 use crate::instance::resume::{self, Unfinished};
 use crate::instance::standard::{self, OpenmwDirs, StandardPlan};
 use crate::instance::update;
-use crate::instance::{Instance, InstanceStore, ListedInstance, Next};
+use crate::instance::{Instance, InstanceStore, ListedInstance, Mode, Next};
 use crate::lists::{self, ModList};
 use crate::locations::download::{Download, DownloadInfo};
 use crate::locations::engine::{self, EngineInfo};
@@ -193,10 +193,16 @@ pub fn find_downloaded_pack(app: AppHandle, store: State<'_, PackStore>) -> Opti
 /// Newest official OpenMW download for this system in the user's Downloads
 /// folder, if any.
 #[tauri::command]
-pub fn find_downloaded_openmw(app: AppHandle, store: State<'_, PackStore>) -> Option<FoundArchive> {
+pub fn find_downloaded_openmw(
+    app: AppHandle,
+    store: State<'_, PackStore>,
+    locations: State<'_, LocationStore>,
+) -> Option<FoundArchive> {
     let downloads = app.path().download_dir().ok()?;
     let p = store.platform;
-    pack::find_newest(&downloads, &|n| crate::domain::engine_rules::is_openmw_download(n, &p))
+    let found = pack::find_newest(&downloads, &|n| crate::domain::engine_rules::is_openmw_download(n, &p))?;
+    // Not if it's already been unpacked.
+    (!locations.has_imported(&found.file_name)).then_some(found)
 }
 
 #[tauri::command]
@@ -341,6 +347,123 @@ pub fn use_engine(store: State<'_, LocationStore>, id: String) -> Result<Locatio
 #[tauri::command]
 pub fn forget_engine(store: State<'_, LocationStore>, id: String) -> Result<Locations, String> {
     store.forget_engine(&id)
+}
+
+/// Mod lists and unfinished setups that use this copy of OpenMW.
+fn engine_users(instances: &Instances, dir: &Path) -> Vec<String> {
+    let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let dir = real(dir);
+    let uses = |p: &Path| real(p).starts_with(&dir);
+    let mut out: Vec<String> = instances
+        .store
+        .list()
+        .into_iter()
+        .filter(|l| {
+            l.instance.as_ref().is_some_and(|i| i.record.mode == Mode::Standard && uses(&i.paths().openmw))
+        })
+        .map(|l| l.name)
+        .collect();
+    for u in resume::list(&instances.store) {
+        if let resume::EngineFrom::Folder { dir: d, .. } = &u.setup.engine {
+            if uses(d) {
+                out.push(format!("{} (unfinished)", u.setup.name));
+            }
+        }
+    }
+    out
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineDeleteInfo {
+    #[serde(flatten)]
+    plan: crate::locations::EngineDeletePlan,
+    /// Mod lists that use it. It can't be deleted while there are any.
+    used_by: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn engine_delete_plan(
+    store: State<'_, LocationStore>,
+    instances: State<'_, Instances>,
+    id: String,
+) -> Result<EngineDeleteInfo, String> {
+    let (store, i) = (store.inner().clone(), instances.inner().clone());
+    blocking(move || {
+        let plan = store.delete_plan(&id)?;
+        let used_by = engine_users(&i, &plan.dir);
+        Ok(EngineDeleteInfo { plan, used_by })
+    })
+    .await
+}
+
+/// Deletes a copy of OpenMW the app unpacked, or takes the user's own folder
+/// off the list. The UI asks first.
+#[tauri::command]
+pub async fn delete_engine(
+    store: State<'_, LocationStore>,
+    instances: State<'_, Instances>,
+    jobs: State<'_, Jobs>,
+    id: String,
+) -> Result<Locations, String> {
+    if jobs.snapshot().running || instances.busy.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("A mod list is being changed or created. Wait for that to finish.".into());
+    }
+    let (store, i) = (store.inner().clone(), instances.inner().clone());
+    blocking(move || {
+        let plan = store.delete_plan(&id)?;
+        let users = engine_users(&i, &plan.dir);
+        if !users.is_empty() {
+            return Err(format!(
+                "This copy of OpenMW is used by {}. Delete those mod lists first, or keep it.",
+                users.join(", ")
+            ));
+        }
+        store.delete_engine(&id)
+    })
+    .await
+}
+
+/// Copies the app unpacked that aren't on the list any more.
+#[tauri::command]
+pub async fn unused_engines(
+    store: State<'_, LocationStore>,
+    instances: State<'_, Instances>,
+) -> Result<Vec<EngineDeleteInfo>, String> {
+    let (store, i) = (store.inner().clone(), instances.inner().clone());
+    blocking(move || {
+        Ok(store
+            .orphans()
+            .into_iter()
+            .map(|plan| EngineDeleteInfo { used_by: engine_users(&i, &plan.dir), plan })
+            .collect())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn delete_unused_engine(
+    store: State<'_, LocationStore>,
+    instances: State<'_, Instances>,
+    jobs: State<'_, Jobs>,
+    dir: String,
+) -> Result<(), String> {
+    if jobs.snapshot().running || instances.busy.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("A mod list is being changed or created. Wait for that to finish.".into());
+    }
+    let (store, i) = (store.inner().clone(), instances.inner().clone());
+    blocking(move || {
+        let dir = PathBuf::from(dir);
+        let users = engine_users(&i, &dir);
+        if !users.is_empty() {
+            return Err(format!(
+                "This copy of OpenMW is used by {}, so nothing was deleted.",
+                users.join(", ")
+            ));
+        }
+        store.delete_orphan(&dir)
+    })
+    .await
 }
 
 /// Extract a downloaded OpenMW. Emits `engine-import-progress` events.

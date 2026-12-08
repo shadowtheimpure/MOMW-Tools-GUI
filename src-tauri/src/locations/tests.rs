@@ -322,3 +322,41 @@ fn disk_image_problems_leave_nothing_behind() {
     let e = win.import_with(&t.0.join("stopped.dmg"), Path::new(""), &FakeDisk::default(), &mut |_| {});
     assert!(e.unwrap_err().contains("for macOS"));
 }
+
+#[test]
+fn deletes_only_copies_the_app_unpacked() {
+    let t = Temp::new();
+    engine_at(&t.0.join("mine"), "openmw.exe");
+    let z = t.0.join("OpenMW-0.52.0-Windows-x64.zip");
+    zip_of(&z, &["wrap/openmw.exe", "wrap/openmw.cfg", "wrap/resources/version"]);
+    let s = store(&t);
+    s.add_engine(&t.0.join("mine"), "openmw.exe", "").unwrap();
+    assert!(!s.has_imported("OpenMW-0.52.0-Windows-x64.zip"));
+    let l = s.import_engine(&z, Path::new(""), &mut |_| {}).unwrap();
+    assert!(s.has_imported("openmw-0.52.0-windows-x64.zip"));
+    assert!(!s.has_imported("OpenMW-0.53.0-Windows-x64.zip"));
+    let (own, unpacked) = (l.engines[0].clone(), l.engines[1].clone());
+    assert!(!own.deletable && unpacked.deletable);
+
+    // The user's own folder is only taken off the list.
+    let p = s.delete_plan(&own.id).unwrap();
+    assert!(!p.files && p.bytes == 0);
+    s.delete_engine(&own.id).unwrap();
+    assert!(t.0.join("mine/openmw.exe").is_file());
+
+    let p = s.delete_plan(&unpacked.id).unwrap();
+    assert!(p.files && p.bytes > 0);
+    let l = s.delete_engine(&unpacked.id).unwrap();
+    assert!(l.engines.is_empty() && l.engine.is_none() && !unpacked.dir.exists());
+    assert!(z.is_file(), "the download stays");
+
+    // A copy taken off the list earlier can still be deleted, but nothing else.
+    let l = s.import_engine(&z, Path::new(""), &mut |_| {}).unwrap();
+    let dir = l.engines[0].dir.clone();
+    s.forget_engine(&l.engines[0].id).unwrap();
+    assert_eq!(s.orphans().iter().map(|o| o.dir.clone()).collect::<Vec<_>>(), vec![dir.clone()]);
+    assert!(s.delete_orphan(&t.0.join("mine")).is_err());
+    assert!(t.0.join("mine/openmw.exe").is_file());
+    s.delete_orphan(&dir).unwrap();
+    assert!(!dir.exists() && s.orphans().is_empty());
+}
