@@ -1,4 +1,5 @@
 <script lang="ts">
+  // Step 4: where Morrowind and OpenMW are. Downloads of OpenMW are unpacked, named and deleted here.
   import { onMount } from "svelte";
   import ErrorBox from "../ErrorBox.svelte";
   import { open } from "@tauri-apps/plugin-dialog";

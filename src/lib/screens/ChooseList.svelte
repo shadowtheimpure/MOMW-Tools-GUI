@@ -1,4 +1,5 @@
 <script lang="ts">
+  // Step 3: choose a mod list, Standard or Portable, and where its files go.
   import { onMount } from "svelte";
   import ErrorBox from "../ErrorBox.svelte";
   import { open } from "@tauri-apps/plugin-dialog";

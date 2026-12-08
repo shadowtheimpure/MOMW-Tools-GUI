@@ -1,4 +1,5 @@
 <script lang="ts">
+  // All mod lists, each with its next step, and removing or deleting them.
   import { onMount } from "svelte";
   import ErrorBox from "../ErrorBox.svelte";
   import { open as pick } from "@tauri-apps/plugin-dialog";
@@ -363,7 +364,7 @@
 </section>
 
 <style>
-  .msg.warn:not(.lines) {
+  .msg.warn {
     white-space: normal;
   }
   .page {

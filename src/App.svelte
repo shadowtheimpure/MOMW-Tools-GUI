@@ -1,4 +1,5 @@
 <script lang="ts">
+  // The window: the menu with its steps, the one-button banner, and the screen shown.
   import { onMount, untrack } from "svelte";
   import { api } from "./lib/api";
   import AppUpdate from "./lib/AppUpdate.svelte";

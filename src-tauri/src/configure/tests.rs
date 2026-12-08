@@ -1,3 +1,5 @@
+//! Tests for Configure, its backups and its checks.
+
 use super::*;
 use crate::instance::{new_id, InstanceStore, Next};
 

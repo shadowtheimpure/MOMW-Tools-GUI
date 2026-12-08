@@ -1,4 +1,5 @@
 <script lang="ts">
+  // Step 2: sign in to Nexus Mods.
   import { onMount } from "svelte";
   import ErrorBox from "../ErrorBox.svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";

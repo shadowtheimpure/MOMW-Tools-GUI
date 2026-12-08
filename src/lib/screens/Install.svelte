@@ -1,4 +1,5 @@
 <script lang="ts">
+  // Step 6: install or update a list's mods, with progress.
   import { onMount } from "svelte";
   import ErrorBox from "../ErrorBox.svelte";
   import { hasUpdate, updates } from "../updates.svelte";
@@ -396,7 +397,7 @@
 </section>
 
 <style>
-  .msg.warn:not(.lines) {
+  .msg.warn {
     white-space: normal;
   }
   .page {

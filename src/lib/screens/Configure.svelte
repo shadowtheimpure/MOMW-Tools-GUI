@@ -1,4 +1,5 @@
 <script lang="ts">
+  // Step 7: set up OpenMW for a list with MOMW Configurator, and put back earlier settings.
   import { onMount } from "svelte";
   import ErrorBox from "../ErrorBox.svelte";
   import { revealItemInDir } from "@tauri-apps/plugin-opener";

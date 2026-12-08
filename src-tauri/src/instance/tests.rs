@@ -1,3 +1,5 @@
+//! Tests for mod lists: their records, paths, moves, copies and checks.
+
 use super::check::{check, fix_paths};
 use super::*;
 use crate::domain::platform::Arch;

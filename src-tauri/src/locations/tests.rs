@@ -1,3 +1,5 @@
+//! Tests for finding, adding, unpacking and deleting Morrowind and OpenMW.
+
 use std::io::Write;
 
 use super::*;

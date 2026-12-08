@@ -1,4 +1,5 @@
 <script lang="ts">
+  // Portable folders: check them, and find one again after it was moved.
   import { onMount } from "svelte";
   import ErrorBox from "../ErrorBox.svelte";
   import { open } from "@tauri-apps/plugin-dialog";

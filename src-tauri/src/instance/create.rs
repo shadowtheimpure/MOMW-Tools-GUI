@@ -179,7 +179,7 @@ fn walk(
 fn linked_file(link: &Path, within: &Path) -> Option<(PathBuf, u64)> {
     let real = link.canonicalize().ok()?;
     let meta = fs::metadata(&real).ok()?;
-    (meta.is_file() && real.starts_with(within.canonicalize().ok()?)).then(|| (real, meta.len()))
+    (meta.is_file() && real.starts_with(within.canonicalize().ok()?)).then_some((real, meta.len()))
 }
 
 fn total(items: &[Item]) -> u64 {
@@ -703,7 +703,7 @@ fn extract_engine(
     let to = req.target.join("OpenMW");
     let mut last: Option<std::time::Instant> = None;
     let mut progress = |done: u64, _: u64| {
-        if last.map_or(true, |t| t.elapsed().as_millis() >= 100) {
+        if last.is_none_or(|t| t.elapsed().as_millis() >= 100) {
             last = Some(std::time::Instant::now());
             on_progress(CopyProgress { done_bytes: done, total_bytes, current_file: "OpenMW".into() });
         }
@@ -765,7 +765,7 @@ fn copy_all(
             out.write_all(&buf[..n]).map_err(err)?;
             copied += n as u64;
             done += n as u64;
-            if last.map_or(true, |t| t.elapsed().as_millis() >= 100) {
+            if last.is_none_or(|t| t.elapsed().as_millis() >= 100) {
                 last = Some(std::time::Instant::now());
                 on_progress(CopyProgress {
                     done_bytes: done,

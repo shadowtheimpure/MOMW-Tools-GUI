@@ -1,3 +1,5 @@
+//! Tests that umo's settings and the Nexus key stay inside a mod list's folder.
+
 use std::collections::BTreeSet;
 use std::time::Duration;
 

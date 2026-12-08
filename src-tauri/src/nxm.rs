@@ -157,7 +157,7 @@ mod imp {
         let now: Option<String> = open(&format!("{base}{}", PARTS[3]))?.and_then(|k| k.get_value("").ok());
         // If another program has taken over since, or a change was cut short,
         // leave its command alone.
-        if now.as_deref().map_or(true, |n| n == b.ours) {
+        if now.as_deref().is_none_or(|n| n == b.ours) {
             put_back(base, &b).map_err(|e| format!("Couldn't put back the Nexus link setting: {e}"))?;
         }
         fs::remove_file(backup).map_err(|e| format!("Couldn't remove {}: {e}", backup.display()))

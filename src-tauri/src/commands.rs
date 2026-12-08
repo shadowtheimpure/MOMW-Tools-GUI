@@ -1,5 +1,6 @@
-//! Tauri commands exposed to the UI. Thin wrappers: real work lives in
-//! `pack` and `core`. Long-running work runs on a blocking thread.
+//! Tauri commands exposed to the UI. Thin wrappers: the real work lives in
+//! modules such as `pack`, `locations`, `instance`, `install` and
+//! `configure`. Long-running work runs on a blocking thread.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -74,12 +75,14 @@ fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_local_data_dir().map_err(|e| e.to_string())
 }
 
+/// The app's own settings.
 #[tauri::command]
 pub async fn get_settings(app: AppHandle) -> Result<Settings, String> {
     let dir = data_dir(&app)?;
     blocking(move || Ok(settings::load(&dir))).await
 }
 
+/// Saves the app's own settings.
 #[tauri::command]
 pub async fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     let dir = data_dir(&app)?;
@@ -104,12 +107,14 @@ pub async fn check_app_update(
     .await
 }
 
+/// Don't remind the user about this version of the app again.
 #[tauri::command]
 pub async fn skip_app_update(app: AppHandle, version: String) -> Result<(), String> {
     let dir = data_dir(&app)?;
     blocking(move || appupdate::skip(&dir, &version)).await
 }
 
+/// Stops downloading a new version of the app.
 #[tauri::command]
 pub fn stop_app_update(update: State<'_, appupdate::AppUpdate>) {
     update.stop.store(true, Ordering::SeqCst);
@@ -153,11 +158,13 @@ pub async fn install_app_update(
     .await
 }
 
+/// This app's version and where it keeps its data.
 #[tauri::command]
 pub fn get_app_info(app: AppHandle) -> Result<AppInfo, String> {
     Ok(AppInfo { version: app.package_info().version.to_string(), data_dir: data_dir(&app)? })
 }
 
+/// The system the app runs on, and whether it is supported.
 #[tauri::command]
 pub fn get_platform(store: State<'_, PackStore>) -> PlatformInfo {
     let p = store.platform;
@@ -176,6 +183,7 @@ pub fn get_platform(store: State<'_, PackStore>) -> PlatformInfo {
     }
 }
 
+/// The Tools Packs that were added, and the one in use.
 #[tauri::command]
 pub fn get_pack_status(store: State<'_, PackStore>) -> PackStatus {
     let st = store.snapshot();
@@ -205,11 +213,13 @@ pub fn find_downloaded_openmw(
     (!locations.has_imported(&found.file_name)).then_some(found)
 }
 
+/// The user's Downloads folder, where file pickers start.
 #[tauri::command]
 pub fn get_downloads_dir(app: AppHandle) -> Option<String> {
     app.path().download_dir().ok().map(|p| p.to_string_lossy().into_owned())
 }
 
+/// Checks a downloaded Tools Pack before anything is extracted.
 #[tauri::command]
 pub async fn inspect_pack_archive(
     store: State<'_, PackStore>,
@@ -235,22 +245,26 @@ pub async fn install_pack_archive(
     .await
 }
 
+/// Stops adding a Tools Pack.
 #[tauri::command]
 pub fn cancel_pack_install(store: State<'_, PackStore>) {
     store.cancel_install();
 }
 
+/// Uses another Tools Pack that was added earlier.
 #[tauri::command]
 pub fn set_current_pack(store: State<'_, PackStore>, version: String) -> Result<(), String> {
     store.set_current(&version)
 }
 
+/// Deletes a Tools Pack that isn't in use. Only folders inside the app's own packs folder are deleted.
 #[tauri::command]
 pub async fn remove_pack(store: State<'_, PackStore>, version: String) -> Result<(), String> {
     let store = store.inner().clone();
     blocking(move || store.remove(&version)).await
 }
 
+/// Checks that the tools in the current Tools Pack start on this system.
 #[tauri::command]
 pub async fn run_pack_smoke_test(store: State<'_, PackStore>) -> Result<smoke::SmokeReport, String> {
     let store = store.inner().clone();
@@ -274,11 +288,13 @@ pub struct FoundGames {
     pub engines: Vec<EngineInfo>,
 }
 
+/// The saved Morrowind and copies of OpenMW.
 #[tauri::command]
 pub fn get_locations(store: State<'_, LocationStore>) -> Locations {
     store.snapshot()
 }
 
+/// Where to download OpenMW, and the steps for this system.
 #[tauri::command]
 pub fn get_openmw_download(packs: State<'_, PackStore>) -> OpenmwDownload {
     OpenmwDownload { page: OPENMW_DOWNLOADS.into(), steps: download_steps(&packs.platform) }
@@ -305,6 +321,7 @@ fn openmw_dirs(app: &AppHandle, os: Os) -> Result<OpenmwDirs, String> {
     })
 }
 
+/// Morrowind and OpenMW found in the usual places on this computer.
 #[tauri::command]
 pub async fn find_games(app: AppHandle, store: State<'_, LocationStore>) -> Result<FoundGames, String> {
     let os = store.os();
@@ -316,18 +333,21 @@ pub async fn find_games(app: AppHandle, store: State<'_, LocationStore>) -> Resu
     .await
 }
 
+/// Checks a Morrowind folder and uses it.
 #[tauri::command]
 pub async fn set_morrowind(store: State<'_, LocationStore>, path: String) -> Result<Locations, String> {
     let store = store.inner().clone();
     blocking(move || store.set_morrowind(&PathBuf::from(path))).await
 }
 
+/// Checks a folder for OpenMW, without saving it.
 #[tauri::command]
 pub async fn inspect_engine(store: State<'_, LocationStore>, path: String) -> Result<EngineInfo, String> {
     let store = store.inner().clone();
     blocking(move || store.inspect_engine(&PathBuf::from(path))).await
 }
 
+/// Saves the user's own OpenMW folder and uses it.
 #[tauri::command]
 pub async fn add_engine(
     store: State<'_, LocationStore>,
@@ -339,16 +359,19 @@ pub async fn add_engine(
     blocking(move || store.add_engine(&PathBuf::from(path), &program, &name)).await
 }
 
+/// Uses another saved copy of OpenMW.
 #[tauri::command]
 pub fn use_engine(store: State<'_, LocationStore>, id: String) -> Result<Locations, String> {
     store.use_engine(&id)
 }
 
+/// Changes the name shown for a copy of OpenMW.
 #[tauri::command]
 pub fn rename_engine(store: State<'_, LocationStore>, id: String, name: String) -> Result<Locations, String> {
     store.rename_engine(&id, &name)
 }
 
+/// Takes a copy of OpenMW off the list. Its files are kept.
 #[tauri::command]
 pub fn forget_engine(store: State<'_, LocationStore>, id: String) -> Result<Locations, String> {
     store.forget_engine(&id)
@@ -387,6 +410,7 @@ pub struct EngineDeleteInfo {
     used_by: Vec<String>,
 }
 
+/// What deleting a copy of OpenMW would do, and which mod lists use it. Changes nothing.
 #[tauri::command]
 pub async fn engine_delete_plan(
     store: State<'_, LocationStore>,
@@ -446,6 +470,7 @@ pub async fn unused_engines(
     .await
 }
 
+/// Deletes a copy the app unpacked that is no longer on the list. The UI asks first.
 #[tauri::command]
 pub async fn delete_unused_engine(
     store: State<'_, LocationStore>,
@@ -490,6 +515,7 @@ pub async fn import_engine(
     .await
 }
 
+/// Stops unpacking an OpenMW download.
 #[tauri::command]
 pub fn cancel_engine_import(store: State<'_, LocationStore>) {
     store.cancel_import();
@@ -518,17 +544,20 @@ pub async fn nexus_sign_in(app: AppHandle, nexus: State<'_, Nexus>) -> Result<ne
     .await
 }
 
+/// Stops waiting for the Nexus sign-in in the browser.
 #[tauri::command]
 pub fn nexus_cancel(nexus: State<'_, Nexus>) {
     nexus.cancel();
 }
 
+/// Signs in with a key the user copied from the Nexus website.
 #[tauri::command]
 pub async fn nexus_use_key(nexus: State<'_, Nexus>, key: String) -> Result<nexus::Status, String> {
     let n = nexus.inner().clone();
     blocking(move || n.use_key(&key)).await
 }
 
+/// Forgets the saved Nexus key.
 #[tauri::command]
 pub async fn nexus_sign_out(nexus: State<'_, Nexus>) -> Result<nexus::Status, String> {
     let n = nexus.inner().clone();
@@ -585,12 +614,14 @@ fn saved_morrowind(locations: &LocationStore) -> Result<Morrowind, String> {
     morrowind::inspect(&saved.dir)
 }
 
+/// All the mod lists the app knows about, each with its next step.
 #[tauri::command]
 pub async fn list_instances(instances: State<'_, Instances>) -> Result<Vec<ListedInstance>, String> {
     let i = instances.inner().clone();
     blocking(move || Ok(i.store.list())).await
 }
 
+/// Checks a mod list's files and settings before playing.
 #[tauri::command]
 pub async fn check_instance(instances: State<'_, Instances>, id: String) -> Result<CheckReport, String> {
     let i = instances.inner().clone();
@@ -644,6 +675,7 @@ fn skip_plan(inst: &Instance) -> Result<Option<skip::Plan>, String> {
     Ok(Some(skip::Plan { mods: lists::mods(&inst.record.mod_list)?, off, own }))
 }
 
+/// A list's mods, and which ones the user turned off.
 #[tauri::command]
 pub async fn get_mods(instances: State<'_, Instances>, id: String) -> Result<Vec<ModChoice>, String> {
     let i = instances.inner().clone();
@@ -664,6 +696,7 @@ pub async fn get_mods(instances: State<'_, Instances>, id: String) -> Result<Vec
     .await
 }
 
+/// Saves which mods are turned off. `confirmed`: the user agreed to change a list that is already installed.
 #[tauri::command]
 pub async fn save_mods(
     jobs: State<'_, Jobs>,
@@ -688,6 +721,7 @@ pub async fn save_mods(
     .await
 }
 
+/// The user's own mods in a list.
 #[tauri::command]
 pub async fn get_own(instances: State<'_, Instances>, id: String) -> Result<Vec<OwnMod>, String> {
     let i = instances.inner().clone();
@@ -719,6 +753,7 @@ async fn change_own<T: Send + 'static>(
     .await
 }
 
+/// Adds one of the user's own mods from an archive.
 #[tauri::command]
 pub async fn add_own(
     jobs: State<'_, Jobs>,
@@ -737,6 +772,7 @@ pub async fn add_own(
     .await
 }
 
+/// Saves the user's choices for their own mods. Names and folders can't be changed this way.
 #[tauri::command]
 pub async fn save_own(
     jobs: State<'_, Jobs>,
@@ -790,6 +826,7 @@ fn instance_umo(inst: &Instance, packs: &PackStore) -> Umo {
     Umo::for_instance(inst, &packs.platform, &pack)
 }
 
+/// How much space a list's mods and downloads use, and how much of it is old downloads.
 #[tauri::command]
 pub async fn get_storage(
     jobs: State<'_, Jobs>,
@@ -1011,6 +1048,7 @@ fn open_instance(instances: &Instances, id: &str) -> Result<Instance, String> {
 
 // ------------------------------------------------------------ unfinished
 
+/// Portable setups that were stopped partway and can be continued.
 #[tauri::command]
 pub async fn list_unfinished(instances: State<'_, Instances>) -> Result<Vec<Unfinished>, String> {
     let i = instances.inner().clone();
@@ -1069,6 +1107,7 @@ fn configure_state(inst: &Instance) -> ConfigureState {
     }
 }
 
+/// A list's OpenMW settings: whether they exist, the check report, and earlier settings that can be put back.
 #[tauri::command]
 pub async fn get_configure(instances: State<'_, Instances>, id: String) -> Result<ConfigureState, String> {
     let i = instances.inner().clone();
@@ -1077,6 +1116,7 @@ pub async fn get_configure(instances: State<'_, Instances>, id: String) -> Resul
 
 // ------------------------------------------------------------ play
 
+/// Whether the game is running, and for which list.
 #[tauri::command]
 pub fn get_play(games: State<'_, Games>) -> play::Snapshot {
     games.snapshot()
@@ -1133,6 +1173,7 @@ pub async fn start_play(
     .await
 }
 
+/// Takes missing files out of the list's load order.
 #[tauri::command]
 pub async fn leave_out_missing(
     games: State<'_, Games>,
@@ -1151,6 +1192,7 @@ pub async fn leave_out_missing(
     .await
 }
 
+/// Puts back OpenMW settings from before an earlier Configure.
 #[tauri::command]
 pub async fn restore_settings(
     games: State<'_, Games>,
@@ -1250,6 +1292,7 @@ pub fn start_configure(
     Ok(())
 }
 
+/// Adds a Portable folder to the app, for example after it was moved or copied.
 #[tauri::command]
 pub async fn open_portable(instances: State<'_, Instances>, path: String) -> Result<Instance, String> {
     portable_allowed()?;
@@ -1257,7 +1300,6 @@ pub async fn open_portable(instances: State<'_, Instances>, path: String) -> Res
     blocking(move || i.store.open_portable(&PathBuf::from(path))).await
 }
 
-/// A download to extract, if one was picked; otherwise the saved OpenMW.
 /// The Tools Pack's 7-Zip. Empty without a Tools Pack.
 fn seven_zip(packs: &PackStore) -> PathBuf {
     let spec = packs.platform.tool_layout().into_iter().find(|s| s.role == ToolRole::SevenZip);
@@ -1282,11 +1324,13 @@ fn portable_sources(
 
 // ------------------------------------------------------------ install
 
+/// How the current or last task is going.
 #[tauri::command]
 pub fn get_install(jobs: State<'_, Jobs>) -> Snapshot {
     jobs.snapshot()
 }
 
+/// Stops the running task.
 #[tauri::command]
 pub fn stop_install(app: AppHandle, jobs: State<'_, Jobs>) {
     jobs.stop();
@@ -1454,16 +1498,19 @@ pub async fn inspect_engine_download(
     blocking(move || Ok(Download::open(&PathBuf::from(path), os, &tool)?.info())).await
 }
 
+/// The mod lists on Modding-OpenMW.com.
 #[tauri::command]
 pub async fn get_mod_lists() -> Result<Vec<ModList>, String> {
     blocking(lists::all).await
 }
 
+/// How many mods a mod list has.
 #[tauri::command]
 pub async fn count_mods(slug: String) -> Result<usize, String> {
     blocking(move || lists::mod_count(&slug)).await
 }
 
+/// Where a new Standard list's files would go, and the free space there. Changes nothing.
 #[tauri::command]
 pub async fn plan_standard(
     app: AppHandle,
@@ -1481,6 +1528,7 @@ pub async fn plan_standard(
     .await
 }
 
+/// Creates a Standard list that uses the saved Morrowind and OpenMW.
 #[tauri::command]
 pub async fn create_standard(
     app: AppHandle,
@@ -1508,6 +1556,7 @@ pub async fn create_standard(
     .await
 }
 
+/// What a new Portable folder would hold, and the space it needs. Changes nothing.
 #[tauri::command]
 pub async fn plan_portable(
     packs: State<'_, PackStore>,
@@ -1574,6 +1623,7 @@ pub async fn create_portable(
     .await
 }
 
+/// Stops creating a Portable folder.
 #[tauri::command]
 pub fn cancel_portable(instances: State<'_, Instances>) {
     instances.cancel.store(true, Ordering::SeqCst);

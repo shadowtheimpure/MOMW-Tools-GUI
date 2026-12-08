@@ -1,4 +1,5 @@
 <script lang="ts">
+  // Step 1: add the MOMW Tools Pack from a downloaded file.
   import { onMount } from "svelte";
   import ErrorBox from "../ErrorBox.svelte";
   import { open } from "@tauri-apps/plugin-dialog";

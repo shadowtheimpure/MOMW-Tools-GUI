@@ -1,4 +1,5 @@
 <script lang="ts">
+  // Step 8: check a list and start the game.
   import { onMount } from "svelte";
   import ErrorBox from "../ErrorBox.svelte";
   import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -246,7 +247,7 @@
 </section>
 
 <style>
-  .msg.warn:not(.lines) {
+  .msg.warn {
     white-space: normal;
   }
   .page {

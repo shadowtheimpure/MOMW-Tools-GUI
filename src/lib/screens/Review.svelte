@@ -1,4 +1,5 @@
 <script lang="ts">
+  // Step 5: review the choices and create the mod list.
   import { onMount } from "svelte";
   import ErrorBox from "../ErrorBox.svelte";
   import {
