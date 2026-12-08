@@ -1220,6 +1220,10 @@ mod tests {
         // Windows programs are refused elsewhere.
         if !cfg!(windows) {
             record.program = Some("fork".into());
+            // A folder from Linux is refused on macOS.
+            if cfg!(target_os = "macos") {
+                record.paths.openmw = "OpenMW/OpenMW.app/Contents/MacOS".into();
+            }
             write_record(&target, &record).unwrap();
         }
         store.note_unfinished(&target).unwrap();
