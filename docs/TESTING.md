@@ -135,4 +135,4 @@ Tested only by Claude:
 - `.rar` mods split into several files
 - Portable lists on Linux: other distros, moving to another computer, and drives such as exFAT
 - Linux distros and desktops not listed above
-- Everything on macOS
+- Everything on macOS. The newer macOS features have only automated tests, which ran on GitHub's Macs: Portable folders (OpenMW copied as a whole app), Nexus links, and the app updating itself.
