@@ -9,8 +9,6 @@ export interface PlatformInfo {
   downloadPage: string;
   supportError: string | null;
   supportNotes: string[];
-  /** Portable folders can be used on this system. */
-  portable: boolean;
 }
 
 export interface Component {

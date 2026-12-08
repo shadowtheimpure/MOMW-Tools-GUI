@@ -12,7 +12,7 @@ use super::create::{real_path, PARTS};
 use super::resume::remove_dir;
 use super::{check, read_record, Instance, InstanceStore, Mode};
 
-const LAUNCHERS: [&str; 2] = ["Play.cmd", "play.sh"];
+const LAUNCHERS: [&str; 3] = ["Play.cmd", "play.sh", "play.command"];
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

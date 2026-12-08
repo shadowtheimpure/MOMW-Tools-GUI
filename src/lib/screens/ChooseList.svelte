@@ -16,15 +16,6 @@
   let lists = $state<ModList[]>([]);
   let loading = $state(true);
   let error = $state("");
-  // Portable is hidden on systems where it hasn't been tested.
-  let portable = $state(false);
-  onMount(async () => {
-    try {
-      portable = (await api.getPlatform()).portable;
-    } catch (e) {
-      error = errorText(e);
-    }
-  });
 
   /** The place from Settings, unless another one was chosen. */
   async function fillFolder() {
@@ -113,25 +104,23 @@
     {/if}
   </div>
 
-  {#if portable}
-    <div class="card">
-      <h2>Type</h2>
-      <label class="choice">
-        <input type="radio" name="mode" value="standard" disabled={!!setup.root} bind:group={setup.mode} />
-        <span>
-          <strong>Standard</strong><br />
-          <span class="muted">Uses the OpenMW and Morrowind already on this computer.</span>
-        </span>
-      </label>
-      <label class="choice">
-        <input type="radio" name="mode" value="portable" disabled={!!setup.root} bind:group={setup.mode} />
-        <span>
-          <strong>Portable</strong> <span class="recommended">(recommended)</span><br />
-          <span class="muted">Puts OpenMW, Morrowind and the mods in one folder you can move.</span>
-        </span>
-      </label>
-    </div>
-  {/if}
+  <div class="card">
+    <h2>Type</h2>
+    <label class="choice">
+      <input type="radio" name="mode" value="standard" disabled={!!setup.root} bind:group={setup.mode} />
+      <span>
+        <strong>Standard</strong><br />
+        <span class="muted">Uses the OpenMW and Morrowind already on this computer.</span>
+      </span>
+    </label>
+    <label class="choice">
+      <input type="radio" name="mode" value="portable" disabled={!!setup.root} bind:group={setup.mode} />
+      <span>
+        <strong>Portable</strong> <span class="recommended">(recommended)</span><br />
+        <span class="muted">Puts OpenMW, Morrowind and the mods in one folder you can move.</span>
+      </span>
+    </label>
+  </div>
 
   <div class="card">
     <h2>Folder</h2>

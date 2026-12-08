@@ -20,14 +20,12 @@
 
   type Step = ListedInstance["next"];
   let {
-    portable,
     setupNext,
     open,
     add,
     chooseMods,
     ownMods,
   }: {
-    portable: boolean;
     setupNext: () => void;
     open: (step: Step, id: string) => void;
     add: () => void;
@@ -216,7 +214,7 @@
           <button class="primary" onclick={() => open(step(i), i.id)}>
             {jobHere(i.id) || playingHere(i.id) ? "Show" : labels[i.next]}
           </button>
-        {:else if portable}
+        {:else}
           <button class="primary" onclick={openPortable}>Find the folder…</button>
         {/if}
       </div>
@@ -359,7 +357,7 @@
 
   <div class="row">
     <button onclick={add}>Set up a new mod list</button>
-    {#if portable}<button onclick={openPortable}>Open a portable folder…</button>{/if}
+    <button onclick={openPortable}>Open a portable folder…</button>
   </div>
 </section>
 

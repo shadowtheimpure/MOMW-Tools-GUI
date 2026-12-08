@@ -16,7 +16,8 @@ use serde::Serialize;
 use super::check::check;
 use super::resume::{self, EngineFrom, Found, Setup};
 use super::{
-    new_id, write_atomic, write_record, Instance, InstancePaths, InstanceRecord, InstanceStore, Mode,
+    engine_data_dir, new_id, write_atomic, write_record, Instance, InstancePaths, InstanceRecord,
+    InstanceStore, Mode,
 };
 use crate::domain::openmw_cfg::path_too_long;
 use crate::domain::platform::Os;
@@ -63,10 +64,12 @@ impl EngineChoice {
     }
 
     fn errors(&self, os: Os) -> Vec<String> {
-        if os == Os::MacOs {
-            return vec!["Portable folders aren't available on macOS yet.".into()];
-        }
         match self {
+            // A Mac app is copied whole; an archive is unpacked flat.
+            EngineChoice::Download(..) if os == Os::MacOs => vec![
+                "On macOS, add the downloaded OpenMW on the Locations screen first, then use it from the list there."
+                    .into(),
+            ],
             EngineChoice::Folder(s) => source_errors(s),
             EngineChoice::Download(d, p) if !d.programs.contains(p) => {
                 vec![format!("{p} isn't one of the game programs in this file.")]
@@ -122,11 +125,21 @@ struct Item {
     from: PathBuf,
     to: PathBuf,
     bytes: u64,
+    /// Made as a link to this, instead of copying a file. macOS apps need
+    /// the links inside them.
+    link: Option<PathBuf>,
 }
 
 impl Item {
+    fn file(from: PathBuf, to: PathBuf, bytes: u64) -> Item {
+        Item { from, to, bytes, link: None }
+    }
+
     /// Already copied by an earlier attempt.
     fn done(&self, root: &Path) -> bool {
+        if let Some(link) = &self.link {
+            return fs::read_link(root.join(&self.to)).is_ok_and(|l| &l == link);
+        }
         let Ok(there) = fs::symlink_metadata(root.join(&self.to)) else { return false };
         if !there.is_file() || there.len() != self.bytes {
             return false;
@@ -145,11 +158,13 @@ fn done_bytes(items: &[Item], root: &Path) -> u64 {
     items.iter().filter(|i| i.done(root)).map(|i| i.bytes).sum()
 }
 
-/// Links to a file inside `within` become that file. Others are only counted.
+/// Links to a file inside `within` become that file, or with `keep_links`
+/// stay links to anything inside it. Others are only counted.
 fn walk(
     dir: &Path,
     to: &Path,
     within: Option<&Path>,
+    keep_links: bool,
     out: &mut Vec<Item>,
     links: &mut usize,
 ) -> Result<(), String> {
@@ -160,18 +175,50 @@ fn walk(
         let target = to.join(entry.file_name());
         if kind.is_symlink() {
             // A link could lead out of the folder, or round in a circle.
+            if let Some(link) = within.filter(|_| keep_links).and_then(|w| inner_link(&entry.path(), w)) {
+                out.push(Item { from: entry.path(), to: target, bytes: 0, link: Some(link) });
+                continue;
+            }
             match within.and_then(|w| linked_file(&entry.path(), w)) {
-                Some((from, bytes)) => out.push(Item { from, to: target, bytes }),
+                Some((from, bytes)) => out.push(Item::file(from, target, bytes)),
                 None => *links += 1,
             }
         } else if kind.is_dir() {
-            walk(&entry.path(), &target, within, out, links)?;
+            walk(&entry.path(), &target, within, keep_links, out, links)?;
         } else {
             let bytes = entry.metadata().map_err(err)?.len();
-            out.push(Item { from: entry.path(), to: target, bytes });
+            out.push(Item::file(entry.path(), target, bytes));
         }
     }
     Ok(())
+}
+
+/// A link's own text, if it is relative and leads to something inside
+/// `within`. Such a link still works after the folder is copied or moved.
+fn inner_link(link: &Path, within: &Path) -> Option<PathBuf> {
+    let text = fs::read_link(link).ok()?;
+    if text.is_absolute() {
+        return None;
+    }
+    let real = link.canonicalize().ok()?;
+    real.starts_with(within.canonicalize().ok()?).then_some(text)
+}
+
+/// The `.app` folder of a macOS OpenMW, if `dir` is its `Contents/MacOS`.
+fn mac_app(dir: &Path) -> Option<&Path> {
+    let app = dir.parent()?.parent()?;
+    (dir.ends_with("Contents/MacOS") && app.extension().is_some_and(|e| e == "app")).then_some(app)
+}
+
+/// Where OpenMW's programs go inside the instance.
+fn engine_place(engine: &EngineChoice) -> PathBuf {
+    match engine {
+        EngineChoice::Folder(s) => match mac_app(&s.dir).and_then(Path::file_name) {
+            Some(app) => Path::new("OpenMW").join(app).join("Contents").join("MacOS"),
+            None => "OpenMW".into(),
+        },
+        EngineChoice::Download(..) => "OpenMW".into(),
+    }
 }
 
 /// The file a link stands for. Linux versions of OpenMW use these for their
@@ -220,6 +267,20 @@ struct Engine {
 fn scan_engine(src: &EngineSource) -> Result<Engine, String> {
     let err = |e: std::io::Error| format!("Couldn't read {}: {e}", src.dir.display());
     let mut out = Engine { files: vec![], folders: vec![], links: 0 };
+    // A macOS app is copied whole, with the links in it.
+    if let Some(app) = mac_app(&src.dir) {
+        let name = app.file_name().unwrap_or_default();
+        let mut items = vec![];
+        walk(app, &Path::new("OpenMW").join(name), Some(app), true, &mut items, &mut out.links)?;
+        let folder = EngineFolder {
+            name: name.to_string_lossy().into_owned(),
+            bytes: total(&items),
+            suggested: true,
+            required: true,
+        };
+        out.folders.push((folder, items));
+        return Ok(out);
+    }
     for entry in fs::read_dir(&src.dir).map_err(err)? {
         let entry = entry.map_err(err)?;
         let kind = entry.file_type().map_err(err)?;
@@ -227,19 +288,19 @@ fn scan_engine(src: &EngineSource) -> Result<Engine, String> {
         let to = Path::new("OpenMW").join(entry.file_name());
         if kind.is_symlink() {
             match linked_file(&entry.path(), &src.dir) {
-                Some((from, bytes)) => out.files.push(Item { from, to, bytes }),
+                Some((from, bytes)) => out.files.push(Item::file(from, to, bytes)),
                 None => out.links += 1,
             }
         } else if kind.is_dir() {
             let mut items = vec![];
-            walk(&entry.path(), &to, Some(&src.dir), &mut items, &mut out.links)?;
+            walk(&entry.path(), &to, Some(&src.dir), false, &mut items, &mut out.links)?;
             let bytes = total(&items);
             let required = is_core_folder(&name);
             let suggested = required || src.managed || (!is_user_folder(&name) && bytes < BIG_FOLDER);
             out.folders.push((EngineFolder { name, bytes, suggested, required }, items));
         } else {
             let bytes = entry.metadata().map_err(err)?.len();
-            out.files.push(Item { from: entry.path(), to, bytes });
+            out.files.push(Item::file(entry.path(), to, bytes));
         }
     }
     out.folders.sort_by_key(|f| f.0.name.to_lowercase());
@@ -248,9 +309,9 @@ fn scan_engine(src: &EngineSource) -> Result<Engine, String> {
 
 fn scan_morrowind(m: &Morrowind, links: &mut usize) -> Result<Vec<Item>, String> {
     let mut items = vec![];
-    walk(&m.data_files, &Path::new("Morrowind").join("Data Files"), None, &mut items, links)?;
+    walk(&m.data_files, &Path::new("Morrowind").join("Data Files"), None, false, &mut items, links)?;
     let bytes = fs::metadata(&m.ini).map_err(|e| format!("Couldn't read {}: {e}", m.ini.display()))?.len();
-    items.push(Item { from: m.ini.clone(), to: Path::new("Morrowind").join("Morrowind.ini"), bytes });
+    items.push(Item::file(m.ini.clone(), Path::new("Morrowind").join("Morrowind.ini"), bytes));
     Ok(items)
 }
 
@@ -329,8 +390,9 @@ pub(crate) fn free_space(target: &Path) -> Result<u64, String> {
 }
 
 /// OpenMW's own settings file, changed to keep everything in the instance.
-fn portable_engine_cfg(original: &str) -> String {
-    let mut out = String::from("data-local=../userdata/data\nuser-data=../userdata\nconfig=../config\n");
+/// `up` leads from the file's folder to the instance, such as `../`.
+fn portable_engine_cfg(original: &str, up: &str) -> String {
+    let mut out = format!("data-local={up}userdata/data\nuser-data={up}userdata\nconfig={up}config\n");
     for line in original.lines() {
         let key = line.split_once('=').map(|(k, _)| k.trim()).unwrap_or("");
         if !["data-local", "user-data", "config", "replace"].contains(&key) {
@@ -363,9 +425,10 @@ fn longest(items: &[Item]) -> usize {
 
 fn source_errors(engine: &EngineSource) -> Vec<String> {
     let mut errors = vec![];
+    let data = engine_data_dir(&engine.dir);
     if !engine.dir.join(&engine.program).is_file() {
         errors.push(format!("{} is missing from the OpenMW folder.", engine.program));
-    } else if !engine.dir.join("resources").is_dir() || !engine.dir.join("openmw.cfg").is_file() {
+    } else if !data.join("resources").is_dir() || !data.join("openmw.cfg").is_file() {
         errors.push(
             "This OpenMW keeps its data somewhere else, so it can't be copied. Add a downloaded version instead."
                 .into(),
@@ -495,7 +558,11 @@ pub fn create(
         beta: false,
         dev: false,
         program: Some(req.engine.program().into()),
-        paths: InstancePaths { tools: Some(TOOLS.into()), ..InstancePaths::portable_default() },
+        paths: InstancePaths {
+            openmw: engine_place(req.engine),
+            tools: Some(TOOLS.into()),
+            ..InstancePaths::portable_default()
+        },
     };
     record.validate()?;
 
@@ -620,7 +687,8 @@ pub(super) const TOOLS: &str = "tools";
 
 fn scan_tools(dir: &Path) -> Result<Vec<Item>, String> {
     let mut items = vec![];
-    walk(dir, Path::new(TOOLS), Some(dir), &mut items, &mut 0)?;
+    // umo on macOS is an app, which needs the links in it.
+    walk(dir, Path::new(TOOLS), Some(dir), cfg!(target_os = "macos"), &mut items, &mut 0)?;
     Ok(items)
 }
 
@@ -745,6 +813,10 @@ fn copy_all(
             done += item.bytes;
             continue;
         }
+        if let Some(link) = &item.link {
+            make_link(link, &to)?;
+            continue;
+        }
         // Replaced rather than written into, in case it is a link to a file
         // somewhere else.
         match fs::remove_file(&to) {
@@ -790,17 +862,38 @@ fn copy_all(
     Ok(())
 }
 
+/// A link inside a macOS app, made again in the copy.
+fn make_link(link: &Path, to: &Path) -> Result<(), String> {
+    if fs::symlink_metadata(to).is_ok() {
+        fs::remove_file(to).map_err(|e| format!("Couldn't replace {}: {e}", to.display()))?;
+    }
+    #[cfg(unix)]
+    let made = std::os::unix::fs::symlink(link, to);
+    // Only macOS apps have them.
+    #[cfg(not(unix))]
+    let made: std::io::Result<()> = {
+        let _ = link;
+        Err(std::io::ErrorKind::Unsupported.into())
+    };
+    made.map_err(|e| {
+        format!(
+            "Couldn't copy {}: {e}. This drive can't hold the links that Mac apps need. Choose a folder on a Mac drive (APFS or Mac OS Extended).",
+            to.display()
+        )
+    })
+}
+
 fn finish(store: &InstanceStore, req: &Request<'_>, record: &InstanceRecord) -> Result<Instance, String> {
     let root = req.target;
-    let write = |rel: &str, text: &str| {
-        let p = root.join(rel);
-        fs::write(&p, text).map_err(|e| format!("Couldn't save {}: {e}", p.display()))
-    };
+    let write =
+        |p: &Path, text: &str| fs::write(p, text).map_err(|e| format!("Couldn't save {}: {e}", p.display()));
     fs::create_dir_all(root.join("userdata/data")).map_err(|e| format!("Couldn't create userdata: {e}"))?;
-    let cfg = fs::read_to_string(root.join("OpenMW/openmw.cfg"))
-        .map_err(|e| format!("Couldn't read OpenMW's settings: {e}"))?;
-    write("OpenMW/openmw.cfg", &portable_engine_cfg(&cfg))?;
-    write("config/openmw.cfg", &starting_cfg(&root.join("Morrowind/Data Files")))?;
+    // OpenMW's own settings file is in the engine folder, or inside the app.
+    let data = engine_data_dir(&record.paths.openmw);
+    let engine_cfg = root.join(&data).join("openmw.cfg");
+    let cfg = fs::read_to_string(&engine_cfg).map_err(|e| format!("Couldn't read OpenMW's settings: {e}"))?;
+    write(&engine_cfg, &portable_engine_cfg(&cfg, &"../".repeat(data.components().count())))?;
+    write(&root.join("config/openmw.cfg"), &starting_cfg(&root.join("Morrowind/Data Files")))?;
 
     let built = Instance { record: record.clone(), root: Some(root.to_path_buf()) };
     let report = check(&built)?;
@@ -922,6 +1015,62 @@ mod tests {
         };
         let r = create(&store, &req, &AtomicBool::new(cancel), &mut |_| {});
         (store, r)
+    }
+
+    /// A macOS OpenMW is copied as a whole app, with the links in it, and its
+    /// own settings point back to the instance.
+    #[cfg(unix)]
+    #[test]
+    fn copies_a_mac_app_whole() {
+        use std::os::unix::fs::symlink;
+        let t = Temp::new();
+        let (_, morrowind) = sources(&t, false);
+        let app = t.0.join("Apps/OpenMW.app/Contents");
+        for f in ["MacOS/openmw", "MacOS/openmw-iniimporter", "Resources/resources/version"] {
+            put(app.join(f), "x");
+        }
+        put(app.join("Resources/resources/vfs-mw/x"), "x");
+        put(app.join("Resources/openmw.cfg"), GOOD_CFG);
+        put(app.join("Frameworks/X.framework/Versions/A/X"), "lib");
+        symlink("A", app.join("Frameworks/X.framework/Versions/Current")).unwrap();
+        symlink("Versions/Current/X", app.join("Frameworks/X.framework/X")).unwrap();
+        symlink(t.0.join("mw"), app.join("outside")).unwrap();
+        let engine = EngineChoice::Folder(EngineSource {
+            dir: app.join("MacOS"),
+            program: "openmw".into(),
+            managed: false,
+        });
+        let p = plan(&t.0.join("new"), &engine, &morrowind, &pack(&t), Os::MacOs).unwrap();
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        assert_eq!(p.folders.len(), 1);
+        assert!(p.folders[0].required && p.folders[0].name == "OpenMW.app");
+
+        let store = InstanceStore::load(t.0.join("app")).unwrap();
+        let target = t.0.join("new");
+        let req = Request {
+            target: &target,
+            name: "Mac",
+            mod_list: "starter",
+            engine: &engine,
+            morrowind: &morrowind,
+            tools: &pack(&t),
+            folders: &[],
+            os: Os::MacOs,
+            resume: false,
+        };
+        let inst = create(&store, &req, &AtomicBool::new(false), &mut |_| {}).unwrap();
+        assert_eq!(inst.record.paths.openmw, Path::new("OpenMW/OpenMW.app/Contents/MacOS"));
+        let copy = target.join("OpenMW/OpenMW.app/Contents");
+        assert!(copy.join("MacOS/openmw").is_file());
+        let current = copy.join("Frameworks/X.framework/Versions/Current");
+        assert_eq!(fs::read_link(&current).unwrap(), Path::new("A"));
+        assert_eq!(fs::read_to_string(copy.join("Frameworks/X.framework/X")).unwrap(), "lib");
+        assert!(fs::symlink_metadata(copy.join("outside")).is_err(), "links that lead out aren't copied");
+        let cfg = fs::read_to_string(copy.join("Resources/openmw.cfg")).unwrap();
+        assert!(cfg.starts_with("data-local=../../../../userdata/data\n"), "{cfg}");
+        assert!(check(&inst).unwrap().ok(), "{:?}", check(&inst).unwrap());
+        // The originals are only read.
+        assert!(fs::read_to_string(app.join("Resources/openmw.cfg")).unwrap() == GOOD_CFG);
     }
 
     #[test]
@@ -1151,7 +1300,7 @@ mod tests {
             fs::read_dir(&target).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
         names.sort();
         let mut parts = PARTS.to_vec();
-        parts.push(if cfg!(windows) { "Play.cmd" } else { "play.sh" });
+        parts.push(crate::play::launcher::name(crate::instance::this_os()));
         parts.sort();
         assert_eq!(names, parts);
         assert!(t.0.join("OpenMW-fork.zip").is_file());

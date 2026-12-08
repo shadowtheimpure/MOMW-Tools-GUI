@@ -17,6 +17,9 @@ pub mod nxm;
 #[cfg(any(test, target_os = "linux"))]
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod nxm_linux;
+#[cfg(any(test, target_os = "macos"))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod nxm_mac;
 mod own;
 mod pack;
 mod play;
@@ -135,11 +138,27 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while running MOMW Tools GUI")
         .run(|app, event| {
+            // macOS hands Nexus links to the running app. They go to umo.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &event {
+                let links: Vec<String> =
+                    urls.iter().map(|u| u.to_string()).filter(|u| u.starts_with("nxm://")).collect();
+                std::thread::spawn(move || {
+                    for link in links {
+                        let _ = nxm::forward(&link, nxm::UMO);
+                    }
+                });
+            }
             if let tauri::RunEvent::Exit = event {
                 app.state::<install::Jobs>().shut_down();
                 let restart = app.state::<appupdate::AppUpdate>().restart.lock().unwrap().take();
                 if let Some(file) = restart {
-                    let _ = process::command(file).spawn();
+                    // macOS opens a new copy of the `.app`; this one is closing.
+                    let _ = if cfg!(target_os = "macos") {
+                        process::command("/usr/bin/open").arg("-n").arg(file).spawn()
+                    } else {
+                        process::command(file).spawn()
+                    };
                 }
             }
         });

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use super::{write_atomic, Instance};
+use super::{engine_data_dir, write_atomic, Instance};
 use crate::domain::openmw_cfg::{entries, make_relative, scan, AbsPath, LeakKind, PathStyle};
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -42,11 +42,11 @@ fn abs(p: &Path) -> Result<AbsPath, String> {
         .ok_or_else(|| format!("{} isn't a full path.", p.display()))
 }
 
-/// `openmw.cfg` next to the engine, then the one in the config folder.
+/// OpenMW's own `openmw.cfg`, then the one in the config folder.
 fn cfg_files(inst: &Instance) -> Result<(PathBuf, [PathBuf; 2]), String> {
     let root = inst.root.clone().ok_or("This check is only for portable instances.")?;
     let p = inst.paths();
-    Ok((root, [p.openmw.join("openmw.cfg"), p.config.join("openmw.cfg")]))
+    Ok((root, [engine_data_dir(&p.openmw).join("openmw.cfg"), p.config.join("openmw.cfg")]))
 }
 
 fn read(file: &Path) -> Result<String, String> {
@@ -183,7 +183,7 @@ pub fn check_any(inst: &Instance) -> Result<CheckReport, String> {
     let mut available = HashSet::new();
     let mut wanted = vec![];
     let mut found_resources = false;
-    let engine_cfg = p.openmw.join("openmw.cfg");
+    let engine_cfg = engine_data_dir(&p.openmw).join("openmw.cfg");
     let own = p.config.join("openmw.cfg");
     // Some installs keep OpenMW's own file elsewhere.
     let mut files = vec![own];

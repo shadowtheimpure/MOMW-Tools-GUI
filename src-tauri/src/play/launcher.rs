@@ -3,15 +3,17 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::instance::{write_atomic, Instance};
+use crate::domain::platform::Os;
+use crate::instance::{this_os, write_atomic, Instance};
 
 const MARK: &str = "Made by MOMW Tools GUI";
 
-fn name(windows: bool) -> &'static str {
-    if windows {
-        "Play.cmd"
-    } else {
-        "play.sh"
+/// macOS opens a `.command` file in Terminal when it is double-clicked.
+pub fn name(os: Os) -> &'static str {
+    match os {
+        Os::Windows => "Play.cmd",
+        Os::MacOs => "play.command",
+        Os::Linux => "play.sh",
     }
 }
 
@@ -43,8 +45,9 @@ fn text(windows: bool, engine: &Path, program: &str) -> String {
 /// Make or refresh it. A file of the same name that isn't ours is left alone.
 pub fn write(inst: &Instance) -> Result<Option<PathBuf>, String> {
     let Some(root) = &inst.root else { return Ok(None) };
-    let windows = cfg!(windows);
-    let file = root.join(name(windows));
+    let os = this_os();
+    let windows = os == Os::Windows;
+    let file = root.join(name(os));
     if let Ok(old) = fs::read(&file) {
         if !String::from_utf8_lossy(&old).contains(MARK) {
             return Ok(None);

@@ -107,8 +107,16 @@ fn saves_and_settings_must_stay_inside() {
 
 #[test]
 fn folders_from_another_system_are_refused() {
-    assert!(wrong_system("openmw.exe", true).is_ok() && wrong_system("openmw", false).is_ok());
-    assert!(wrong_system("Fork.EXE", false).is_err() && wrong_system("openmw", true).is_err());
+    let (flat, mac) = (Path::new("OpenMW"), Path::new("OpenMW/OpenMW.app/Contents/MacOS"));
+    assert!(wrong_system("openmw.exe", flat, Os::Windows).is_ok());
+    assert!(wrong_system("openmw", flat, Os::Linux).is_ok());
+    assert!(wrong_system("openmw", mac, Os::MacOs).is_ok());
+    assert!(wrong_system("Fork.EXE", flat, Os::Linux).is_err());
+    assert!(wrong_system("openmw", flat, Os::Windows).is_err());
+    assert!(wrong_system("openmw", flat, Os::MacOs).unwrap_err().contains("Linux"));
+    assert!(wrong_system("openmw", mac, Os::Linux).unwrap_err().contains("macOS"));
+    assert_eq!(engine_data_dir(mac), Path::new("OpenMW/OpenMW.app/Contents/Resources"));
+    assert_eq!(engine_data_dir(flat), flat);
 }
 
 #[test]

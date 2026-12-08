@@ -1,7 +1,8 @@
 //! Nexus download links (`nxm://`), for Free accounts (docs/PLAN.md §4.3).
 //!
 //! While an install runs, the system opens these links with this program, which
-//! passes each one to umo and exits. The earlier setting is saved to a file
+//! passes each one to umo and exits. On macOS the running app gets them
+//! instead (see `nxm_mac`). The earlier setting is saved to a file
 //! before anything changes, and is put back afterwards.
 
 use std::io::{Read, Write};
@@ -172,7 +173,6 @@ mod imp {
 
 #[cfg(windows)]
 const BASE: &str = r"Software\Classes\nxm";
-#[cfg(any(windows, target_os = "linux"))]
 const FILE: &str = "nxm-backup.json";
 
 /// Nexus links go to this program until it is dropped.
@@ -211,7 +211,13 @@ pub fn borrow(data_dir: &Path) -> Result<Borrowed, String> {
 #[cfg(target_os = "linux")]
 const NO_HOME: &str = "Your home folder couldn't be found.";
 
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(target_os = "macos")]
+pub fn borrow(data_dir: &Path) -> Result<Borrowed, String> {
+    crate::nxm_mac::borrow(&crate::nxm_mac::LaunchServices, &data_dir.join(FILE))?;
+    Ok(Borrowed(data_dir.to_path_buf()))
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub fn borrow(_: &Path) -> Result<Borrowed, String> {
     Err("Free Nexus accounts aren't supported on this system yet. Premium accounts are.".into())
 }
@@ -233,7 +239,12 @@ pub fn restore(data_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(target_os = "macos")]
+pub fn restore(data_dir: &Path) -> Result<(), String> {
+    crate::nxm_mac::restore(&crate::nxm_mac::LaunchServices, &data_dir.join(FILE))
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub fn restore(_: &Path) -> Result<(), String> {
     Ok(())
 }

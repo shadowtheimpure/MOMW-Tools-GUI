@@ -24,11 +24,11 @@ Download the file for your system from the [releases page](https://github.com/sh
 
 - **Windows:** download the Windows zip, unzip it, and run `MOMW Tools GUI.exe`. The app has no installer. Windows may show a warning because the program isn't signed.
 - **Linux:** download the AppImage, allow it to run as a program, and open it. It needs a Linux version from about spring 2024 or later (glibc 2.39). The Flatpak version of OpenMW isn't supported.
-- **macOS:** download the macOS zip and unzip it. It runs on Apple Silicon and Intel Macs with macOS 11 or newer. The app isn't signed by Apple, so macOS blocks it the first time: open System Settings > Privacy & Security and click "Open Anyway". The macOS version works only with Premium Nexus accounts and Standard lists.
+- **macOS:** download the macOS zip and unzip it. It runs on Apple Silicon and Intel Macs with macOS 11 or newer. The app isn't signed by Apple, so macOS blocks it the first time: open System Settings > Privacy & Security and click "Open Anyway". Keep Portable folders on a Mac drive (APFS or Mac OS Extended), because drives such as exFAT can't hold the links that OpenMW needs on a Mac. To make a Portable list, add the downloaded OpenMW on the Locations screen first.
 
 ### Updating
 
-On Windows and Linux, version 0.10.2 and newer offer a new version when the app opens. You can also check in Settings. Versions 0.10.0 and 0.10.1 can't update themselves, so download the new version from the releases page. The macOS version can't update itself yet.
+Version 0.10.2 and newer offer a new version when the app opens. You can also check in Settings. Versions 0.10.0 and 0.10.1 can't update themselves, so download the new version from the releases page. On macOS, 0.10.7 and older can't update themselves either.
 
 ## Features
 
@@ -50,8 +50,8 @@ On Windows and Linux, version 0.10.2 and newer offer a new version when the app 
 - **Standard** uses the OpenMW and Morrowind you already have.
   - Have several Standard lists. The app shows which one is active, and Configure switches between them.
 - **Portable** (recommended) keeps OpenMW, Morrowind, the tools, mods, settings and saves in one folder.
-  - Move the folder to another drive, or copy it to another computer with the same system (Windows or Linux).
-  - Start the game without this app, using `Play.cmd` on Windows or `play.sh` on Linux.
+  - Move the folder to another drive, or copy it to another computer with the same system (Windows, Linux or macOS).
+  - Start the game without this app, using `Play.cmd` on Windows, `play.sh` on Linux or `play.command` on macOS.
 
 ### Installing mods
 

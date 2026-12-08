@@ -2,7 +2,8 @@
 //!
 //! Nothing is downloaded until the user agrees. The file must have the size and
 //! SHA-256 that GitHub gives for it. The old file is kept beside the new one
-//! until the new version has started.
+//! until the new version has started. On macOS the whole `.app` folder is
+//! replaced; macOS's own `ditto` unpacks it, so its links and signature stay.
 
 use std::fs::{self, File};
 use std::io::{Read, Write};
@@ -103,10 +104,11 @@ fn numbers(v: &str) -> Option<[u64; 3]> {
 
 fn file_name(os: Os, version: &str) -> Option<String> {
     match os {
+        // One app for Apple Silicon and Intel Macs.
+        Os::MacOs => Some(format!("MOMW-Tools-GUI-{version}-macos-universal.zip")),
         _ if !cfg!(target_arch = "x86_64") => None,
         Os::Windows => Some(format!("MOMW-Tools-GUI-{version}-windows-x64.zip")),
         Os::Linux => Some(format!("MOMW-Tools-GUI-{version}-x86_64.AppImage")),
-        Os::MacOs => None,
     }
 }
 
@@ -184,7 +186,11 @@ pub fn target(os: Os) -> Result<PathBuf, String> {
         Os::Linux => std::env::var_os("APPIMAGE")
             .map(PathBuf::from)
             .ok_or("The app wasn't started from the AppImage.")?,
-        Os::MacOs => return Err("Updating itself isn't possible on macOS yet.".into()),
+        Os::MacOs => {
+            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            let app = exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app"));
+            app.map(Path::to_path_buf).ok_or("The app wasn't started from its .app folder.")?
+        }
     };
     can_replace(&file)?;
     // The real file, if this is a link to it.
@@ -218,7 +224,7 @@ pub fn offer(release: &Release, current: &str, os: Os) -> Offer {
     }
 }
 
-/// The old version, kept until the new one has started.
+/// The old version, kept until the new one has started. On macOS, a folder.
 fn old_file(target: &Path) -> PathBuf {
     let name = target.file_name().unwrap_or_default().to_string_lossy().into_owned();
     target.with_file_name(format!(".{name}.momw-old"))
@@ -244,6 +250,9 @@ pub fn install(
     let beside = || target.with_file_name(format!(".momw-update-{}", new_id()));
     let got = Temp(beside());
     download(source, asset, &got.0, stop, progress)?;
+    if os == Os::MacOs {
+        return replace_app(&got.0, target, &beside());
+    }
     let new = match os {
         Os::Windows => {
             let exe = Temp(beside());
@@ -279,6 +288,83 @@ pub fn install(
         });
     }
     Ok(())
+}
+
+/// Removed with everything in it when it goes out of scope.
+struct TempDir(PathBuf);
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// macOS: unpack the downloaded zip and put the `.app` in it in the place of
+/// `target`, which is the running app's `.app` folder.
+fn replace_app(zip: &Path, target: &Path, work: &Path) -> Result<(), String> {
+    let dir = TempDir(work.to_path_buf());
+    fs::create_dir(&dir.0)
+        .map_err(|e| format!("Couldn't unpack the new version: {e}. Nothing was changed."))?;
+    unpack_with_ditto(zip, &dir.0)?;
+    let apps: Vec<PathBuf> = fs::read_dir(&dir.0)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "app"))
+        .collect();
+    let [new] = apps.as_slice() else {
+        return Err("The downloaded zip doesn't hold one app. Nothing was changed.".into());
+    };
+    if !is_mac_app(new) {
+        return Err("The downloaded file isn't a program. Nothing was changed.".into());
+    }
+    let old = old_file(target);
+    let _ = fs::remove_dir_all(&old);
+    fs::rename(target, &old)
+        .map_err(|e| format!("The app couldn't be replaced: {e}. Nothing was changed."))?;
+    if let Err(e) = fs::rename(new, target) {
+        return Err(match fs::rename(&old, target) {
+            Ok(()) => format!("The app couldn't be replaced: {e}. Nothing was changed."),
+            Err(_) => {
+                format!("The app couldn't be replaced: {e}. The earlier version is now {}.", old.display())
+            }
+        });
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn unpack_with_ditto(zip: &Path, to: &Path) -> Result<(), String> {
+    let out = crate::process::run_captured(
+        Path::new("/usr/bin/ditto"),
+        &["-x", "-k", &zip.to_string_lossy(), &to.to_string_lossy()],
+        None,
+        Duration::from_secs(10 * 60),
+    )
+    .map_err(|e| format!("The downloaded zip can't be unpacked: {e}. Nothing was changed."))?;
+    if out.code() != Some(0) {
+        return Err("The downloaded zip can't be unpacked. Nothing was changed.".into());
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn unpack_with_ditto(_: &Path, _: &Path) -> Result<(), String> {
+    Err("Only macOS can unpack this.".into())
+}
+
+/// A real `.app` folder with a Mac program in it.
+fn is_mac_app(app: &Path) -> bool {
+    let real_dir = |p: &Path| fs::symlink_metadata(p).is_ok_and(|m| m.is_dir());
+    if !real_dir(app) || !app.join("Contents/Info.plist").is_file() {
+        return false;
+    }
+    // Universal, or 64-bit only.
+    let magic = |f: &Path| {
+        let mut head = [0u8; 4];
+        File::open(f).and_then(|mut f| f.read_exact(&mut head)).is_ok()
+            && (head == [0xca, 0xfe, 0xba, 0xbe] || head == [0xcf, 0xfa, 0xed, 0xfe])
+    };
+    fs::read_dir(app.join("Contents/MacOS")).into_iter().flatten().flatten().any(|e| magic(&e.path()))
 }
 
 fn download(
@@ -341,7 +427,8 @@ pub fn clean_up(os: Os) {
     let old = old_file(&target);
     std::thread::spawn(move || {
         for _ in 0..20 {
-            if !old.exists() || fs::remove_file(&old).is_ok() {
+            let gone = if old.is_dir() { fs::remove_dir_all(&old) } else { fs::remove_file(&old) };
+            if !old.exists() || gone.is_ok() {
                 return;
             }
             std::thread::sleep(Duration::from_secs(1));
@@ -381,6 +468,7 @@ mod tests {
         "prerelease": true, "assets": [
             asset(format!("MOMW-Tools-GUI-{v}-windows-x64.zip")),
             asset(format!("MOMW-Tools-GUI-{v}-x86_64.AppImage")),
+            asset(format!("MOMW-Tools-GUI-{v}-macos-universal.zip")),
         ]})
     }
 
@@ -405,7 +493,13 @@ mod tests {
         assert!(r.file.unwrap().url.ends_with("-windows-x64.zip"));
         let r = newest(&all, "0.10.1", Os::Linux, &s).unwrap().unwrap();
         assert!(r.file.unwrap().url.ends_with(".AppImage"));
-        assert!(newest(&all, "0.10.1", Os::MacOs, &s).unwrap().unwrap().file.is_none());
+        assert!(newest(&all, "0.10.1", Os::MacOs, &s)
+            .unwrap()
+            .unwrap()
+            .file
+            .unwrap()
+            .url
+            .ends_with("-macos-universal.zip"));
         assert_eq!(newest(&all, "0.10.10", Os::Windows, &s).unwrap(), None);
         assert_eq!(newest(&all, "1.0.0", Os::Windows, &s).unwrap(), None);
         assert!(newest("<html>", "0.10.1", Os::Windows, &s).is_err());
@@ -543,6 +637,64 @@ mod tests {
         let _ = child.wait();
         done.unwrap();
         assert_eq!(fs::read(&app).unwrap(), b"MZnew");
+    }
+
+    fn fake_app(at: &Path, program: &[u8]) {
+        fs::create_dir_all(at.join("Contents/MacOS")).unwrap();
+        fs::write(at.join("Contents/Info.plist"), "<plist/>").unwrap();
+        fs::write(at.join("Contents/MacOS/momw-tools-gui"), program).unwrap();
+    }
+
+    #[test]
+    fn knows_a_mac_app() {
+        let d = dir();
+        let app = d.0.join("A.app");
+        fake_app(&app, b"\xca\xfe\xba\xbenew");
+        assert!(is_mac_app(&app));
+        fake_app(&app, b"#!/bin/sh");
+        assert!(!is_mac_app(&app));
+        assert!(!is_mac_app(&d.0.join("missing.app")));
+    }
+
+    /// The whole `.app` is replaced, and its links are kept.
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn replaces_the_mac_app() {
+        let d = dir();
+        let make_zip = |name: &str, program: &[u8]| {
+            let src = d.0.join(format!("src-{}", new_id()));
+            let app = src.join(name);
+            fake_app(&app, program);
+            fs::create_dir_all(app.join("Contents/Frameworks/X.framework/Versions/A")).unwrap();
+            std::os::unix::fs::symlink("A", app.join("Contents/Frameworks/X.framework/Versions/Current"))
+                .unwrap();
+            let zip = d.0.join(format!("{}.zip", new_id()));
+            let out = crate::process::run_captured(
+                Path::new("/usr/bin/ditto"),
+                &["-c", "-k", "--keepParent", &app.to_string_lossy(), &zip.to_string_lossy()],
+                None,
+                Duration::from_secs(60),
+            )
+            .unwrap();
+            assert_eq!(out.code(), Some(0));
+            fs::remove_dir_all(&src).unwrap();
+            zip
+        };
+        let target = d.0.join("Apps/MOMW Tools GUI.app");
+        fake_app(&target, b"\xca\xfe\xba\xbeold");
+        let work = || d.0.join(format!(".work-{}", new_id()));
+        let bad = make_zip("Other.app", b"not a program");
+        assert!(replace_app(&bad, &target, &work()).is_err());
+        let good = make_zip("MOMW Tools GUI.app", b"\xca\xfe\xba\xbenew");
+        replace_app(&good, &target, &work()).unwrap();
+        assert!(fs::read(target.join("Contents/MacOS/momw-tools-gui")).unwrap().ends_with(b"new"));
+        let link = target.join("Contents/Frameworks/X.framework/Versions/Current");
+        assert!(fs::symlink_metadata(link).unwrap().file_type().is_symlink());
+        assert!(old_file(&target).join("Contents/MacOS/momw-tools-gui").is_file());
+        assert!(fs::read_dir(&d.0)
+            .unwrap()
+            .flatten()
+            .all(|e| !e.file_name().to_string_lossy().starts_with(".work")));
     }
 
     #[test]

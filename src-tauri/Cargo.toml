@@ -29,6 +29,10 @@ sha2 = "0.10"
 tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 keyring = { version = "3", features = ["windows-native", "apple-native", "async-secret-service", "async-io", "crypto-rust"] }
 
+# Launch Services, for Nexus links on macOS.
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10"
+
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_Threading"] }

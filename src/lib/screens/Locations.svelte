@@ -24,7 +24,9 @@
   let { next }: { next: () => void } = $props();
 
   // For a portable mod list, a download is unpacked when its folder is created.
-  let intoPortable = $derived(setup.mode === "portable" && !!setup.list && !!target());
+  // On macOS, OpenMW is an app that is added here first and then copied whole.
+  const mac = navigator.userAgent.includes("Mac");
+  let intoPortable = $derived(!mac && setup.mode === "portable" && !!setup.list && !!target());
   let openmwReady = $derived(intoPortable && setup.download ? true : !!locations?.engine);
 
   let found = $state<FoundGames | null>(null);

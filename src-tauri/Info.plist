@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged into the macOS app's Info.plist. Lets the app receive Nexus
+     download links (nxm://) for Free accounts; see src/nxm_mac.rs. -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>Nexus Mods download link</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>nxm</string>
+      </array>
+    </dict>
+  </array>
+</dict>
+</plist>

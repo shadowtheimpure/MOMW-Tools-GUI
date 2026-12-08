@@ -1,7 +1,8 @@
 <script lang="ts">
   // Help that works offline. Button names here must match the other screens.
-  let { portable, welcome }: { portable: boolean; welcome: () => void } = $props();
+  let { welcome }: { welcome: () => void } = $props();
   const windows = navigator.userAgent.includes("Windows");
+  const mac = navigator.userAgent.includes("Mac");
 
   const topics = [
     { id: "start", label: "Getting started" },
@@ -52,46 +53,41 @@
       <button onclick={welcome}>What you need before you start</button>
     </div>
   {:else if topic === "type"}
-    {#if portable}
-      <div class="card">
-        <h2>Standard or Portable</h2>
-        <table>
-          <thead><tr><th></th><th>Standard</th><th>Portable</th></tr></thead>
-          <tbody>
-            <tr><th>OpenMW and Morrowind</th><td>Uses the ones on this computer</td><td>Copies them into one folder</td></tr>
-            <tr><th>Mods</th><td>In the list's folder</td><td>In the same folder</td></tr>
-            <tr><th>Settings and saves</th><td>OpenMW's normal ones, shared by all Standard lists</td><td>Its own, in the same folder</td></tr>
-            <tr><th>Can be moved</th><td>No</td><td>Yes</td></tr>
-            <tr><th>Space needed</th><td>Less</td><td>More</td></tr>
-          </tbody>
-        </table>
-        <ul>
-          <li><strong>Pick Portable</strong> (recommended) to keep a list separate or take it with you.</li>
-          <li><strong>Pick Standard</strong> to save space and use the OpenMW you already have.</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h2>Moving a Portable folder</h2>
-        <ol>
-          <li>Close the game and this app.</li>
-          <li>Move or copy the whole folder.</li>
-          <li>Open the app. On My mod lists, click Find the folder… if you see it, or else Open a portable folder… at the bottom.</li>
-        </ol>
-        <p>
-          To play without this app, {windows ? "open Play.cmd" : "run play.sh"} in the folder. On another computer, sign
-          in to Nexus again before you install mods.
-        </p>
-        <p>A folder made on Windows only works on Windows. One made on Linux only works on Linux.</p>
-        {#if !windows}
-          <p>If play.sh opens as text, right-click it and choose the option to run it as a program.</p>
-        {/if}
-      </div>
-    {:else}
-      <div class="card">
-        <h2>Standard or Portable</h2>
-        <p>On this system you can only make Standard lists. They use the OpenMW and Morrowind already on this computer.</p>
-      </div>
-    {/if}
+    <div class="card">
+      <h2>Standard or Portable</h2>
+      <table>
+        <thead><tr><th></th><th>Standard</th><th>Portable</th></tr></thead>
+        <tbody>
+          <tr><th>OpenMW and Morrowind</th><td>Uses the ones on this computer</td><td>Copies them into one folder</td></tr>
+          <tr><th>Mods</th><td>In the list's folder</td><td>In the same folder</td></tr>
+          <tr><th>Settings and saves</th><td>OpenMW's normal ones, shared by all Standard lists</td><td>Its own, in the same folder</td></tr>
+          <tr><th>Can be moved</th><td>No</td><td>Yes</td></tr>
+          <tr><th>Space needed</th><td>Less</td><td>More</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li><strong>Pick Portable</strong> (recommended) to keep a list separate or take it with you.</li>
+        <li><strong>Pick Standard</strong> to save space and use the OpenMW you already have.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Moving a Portable folder</h2>
+      <ol>
+        <li>Close the game and this app.</li>
+        <li>Move or copy the whole folder.</li>
+        <li>Open the app. On My mod lists, click Find the folder… if you see it, or else Open a portable folder… at the bottom.</li>
+      </ol>
+      <p>
+        To play without this app, {windows ? "open Play.cmd" : mac ? "double-click play.command" : "run play.sh"} in the
+        folder. On another computer, sign in to Nexus again before you install mods.
+      </p>
+      <p>A folder only works on the kind of system it was made on: Windows, Linux or macOS.</p>
+      {#if mac}
+        <p>On a Mac, keep the folder on a Mac drive (APFS or Mac OS Extended). Drives such as exFAT can't hold the links OpenMW needs.</p>
+      {:else if !windows}
+        <p>If play.sh opens as text, right-click it and choose the option to run it as a program.</p>
+      {/if}
+    </div>
     <div class="card">
       <h2>Several Standard lists</h2>
       <p>They share OpenMW's settings, so only one is Active. To switch, run Configure for the list you want to play.</p>
@@ -188,9 +184,7 @@
       <h2>Copying them yourself</h2>
       <ol>
         <li>Close the game.</li>
-        {#if portable}
-          <li><strong>Portable:</strong> click Show folder on My mod lists, then open <span class="mono">userdata</span>.</li>
-        {/if}
+        <li><strong>Portable:</strong> click Show folder on My mod lists, then open <span class="mono">userdata</span>.</li>
         <li>
           <strong>Standard:</strong> open OpenMW's normal user folder. On Windows it is usually
           <span class="mono">Documents\My Games\OpenMW</span>.
@@ -242,12 +236,10 @@
       <summary>OpenMW is set up for another list</summary>
       <p>Standard lists share OpenMW's settings. Run Configure for the list you want to play.</p>
     </details>
-    {#if portable}
-      <details class="card">
-        <summary>A Portable folder can't be found</summary>
-        <p>If you moved it, click Find the folder… on My mod lists.</p>
-      </details>
-    {/if}
+    <details class="card">
+      <summary>A Portable folder can't be found</summary>
+      <p>If you moved it, click Find the folder… on My mod lists.</p>
+    </details>
     <details class="card">
       <summary>The game doesn't start or closes by itself</summary>
       <ol>

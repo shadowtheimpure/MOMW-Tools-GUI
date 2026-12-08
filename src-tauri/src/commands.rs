@@ -48,7 +48,6 @@ pub struct PlatformInfo {
     /// Set if the Tools Pack can't be used on this machine at all.
     pub support_error: Option<String>,
     pub support_notes: Vec<String>,
-    pub portable: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -179,7 +178,6 @@ pub fn get_platform(store: State<'_, PackStore>) -> PlatformInfo {
         download_page: DOWNLOAD_PAGE.into(),
         support_error,
         support_notes,
-        portable: PORTABLE,
     }
 }
 
@@ -585,18 +583,6 @@ struct CopyGuard(Arc<AtomicBool>);
 impl Drop for CopyGuard {
     fn drop(&mut self) {
         self.0.store(false, Ordering::SeqCst);
-    }
-}
-
-/// Portable (docs/PLAN.md §4.6) is for Windows and Linux. Elsewhere it stays off
-/// in released versions.
-const PORTABLE: bool = cfg!(windows) || cfg!(target_os = "linux") || cfg!(debug_assertions);
-
-fn portable_allowed() -> Result<(), String> {
-    if PORTABLE {
-        Ok(())
-    } else {
-        Err("Portable folders aren't available on this system yet.".into())
     }
 }
 
@@ -1058,7 +1044,6 @@ pub async fn list_unfinished(instances: State<'_, Instances>) -> Result<Vec<Unfi
 /// Deletes what an unfinished setup made. The UI asks first.
 #[tauri::command]
 pub async fn delete_unfinished(instances: State<'_, Instances>, path: String) -> Result<(), String> {
-    portable_allowed()?;
     let i = instances.inner().clone();
     blocking(move || resume::delete(&i.store, &PathBuf::from(path))).await
 }
@@ -1137,9 +1122,6 @@ pub async fn start_play(
     let os = locations.os();
     blocking(move || {
         let inst = open_instance(&i, &id)?;
-        if inst.root.is_some() {
-            portable_allowed()?;
-        }
         let busy = jobs.snapshot();
         if busy.running
             && (busy.instance == id
@@ -1230,9 +1212,8 @@ pub fn start_configure(
     refuse_while_playing(&games, &instances, &id)?;
     let (jobs, instances, packs) = (jobs.inner().clone(), instances.inner().clone(), packs.inner().clone());
     let inst = open_instance(&instances, &id)?;
-    if inst.root.is_some() {
-        portable_allowed()?;
-    } else if !confirmed {
+    // Standard lists change OpenMW's own settings, so the user agrees first.
+    if inst.root.is_none() && !confirmed {
         return Err("Agree to change your OpenMW settings first.".into());
     }
     if !lists::is_slug(&inst.record.mod_list) {
@@ -1295,7 +1276,6 @@ pub fn start_configure(
 /// Adds a Portable folder to the app, for example after it was moved or copied.
 #[tauri::command]
 pub async fn open_portable(instances: State<'_, Instances>, path: String) -> Result<Instance, String> {
-    portable_allowed()?;
     let i = instances.inner().clone();
     blocking(move || i.store.open_portable(&PathBuf::from(path))).await
 }
@@ -1397,9 +1377,6 @@ fn install(
     let list = inst.record.mod_list.clone();
     if !lists::is_slug(&list) {
         return Err("This folder doesn't have a valid mod list name.".into());
-    }
-    if inst.root.is_some() {
-        portable_allowed()?;
     }
     let pack = packs.current().map(|p| p.dir);
     if inst.root.is_some() && inst.record.paths.tools.is_none() {
@@ -1564,7 +1541,6 @@ pub async fn plan_portable(
     path: String,
     download: Option<(String, String)>,
 ) -> Result<Plan, String> {
-    portable_allowed()?;
     let locations = locations.inner().clone();
     let tools = packs.current().ok_or("Add the Tools Pack first.")?.dir;
     let seven_zip = seven_zip(&packs);
@@ -1589,7 +1565,6 @@ pub async fn create_portable(
     download: Option<(String, String)>,
     resume: bool,
 ) -> Result<Instance, String> {
-    portable_allowed()?;
     let i = instances.inner().clone();
     let locations = locations.inner().clone();
     let tools = packs.current().ok_or("Add the Tools Pack first.")?.dir;

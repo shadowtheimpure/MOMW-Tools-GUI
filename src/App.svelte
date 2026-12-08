@@ -24,7 +24,6 @@
   import { closeOneButton, oneButton, running as oneRunning, stopOneButton } from "./lib/oneButtonRun.svelte";
 
   // Onboarding steps from docs/PLAN.md §5.
-  let portable = $state(false);
   // Open with the user's lists, if there are any.
   onMount(async () => {
     let first = "tools";
@@ -36,13 +35,6 @@
       // Set up as if there were none.
     }
     active ||= first;
-  });
-  onMount(async () => {
-    try {
-      portable = (await api.getPlatform()).portable;
-    } catch {
-      // The first screen shows the problem.
-    }
   });
   onMount(async () => {
     try {
@@ -159,13 +151,11 @@
           {step.label}
         </button>
       {/each}
-      <!-- Not a step, so not numbered. Hidden on systems where it hasn't passed the tests in PLAN.md 4.6. -->
-      {#if portable}
-        <button class:active={active === "portable"} onclick={() => openStep("portable", "")}>
-          <span class="num">&#8645;</span>
-          Portable folders
-        </button>
-      {/if}
+      <!-- Not a step, so not numbered. -->
+      <button class:active={active === "portable"} onclick={() => openStep("portable", "")}>
+        <span class="num">&#8645;</span>
+        Portable folders
+      </button>
       <button class:active={active === "settings"} onclick={() => openStep("settings", "")}>
         <span class="num">&#9881;</span>
         Settings
@@ -193,7 +183,7 @@
       </div>
     {/if}
     {#if active === "home"}
-      <MyLists {portable} setupNext={() => openStep("locations", "")} open={openStep} add={() => openStep("list", "")} chooseMods={(id) => openStep("mods", id)} ownMods={(id) => openStep("own", id)} />
+      <MyLists setupNext={() => openStep("locations", "")} open={openStep} add={() => openStep("list", "")} chooseMods={(id) => openStep("mods", id)} ownMods={(id) => openStep("own", id)} />
     {:else if active === "own"}
       <OwnMods id={chosen} close={() => openStep("home", "")} />
     {:else if active === "mods"}
@@ -217,7 +207,7 @@
     {:else if active === "settings"}
       <Settings />
     {:else if active === "help"}
-      <Help {portable} welcome={() => openStep("welcome", "")} />
+      <Help welcome={() => openStep("welcome", "")} />
     {:else if active === "welcome"}
       <Welcome start={() => openStep("tools", "")} help={() => openStep("help", "")} />
     {:else if active === "portable"}

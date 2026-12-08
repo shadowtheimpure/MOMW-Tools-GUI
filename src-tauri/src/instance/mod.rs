@@ -346,15 +346,39 @@ fn read_record(root: &Path) -> Result<InstanceRecord, String> {
 
 /// The tools and OpenMW in a Portable folder only run on the system it was
 /// made on.
-fn wrong_system(program: &str, windows: bool) -> Result<(), String> {
-    match (program.to_lowercase().ends_with(".exe"), windows) {
-        (true, false) => Err("This portable folder was made on Windows. It only works there.".into()),
-        (false, true) => {
-            Err("This portable folder wasn't made on Windows. It only works on the system it was made on."
-                .into())
-        }
-        _ => Ok(()),
+/// Where OpenMW keeps its own `openmw.cfg` and `resources`: next to the
+/// program, or in `Contents/Resources` of a macOS app.
+pub fn engine_data_dir(openmw: &Path) -> PathBuf {
+    match openmw.parent() {
+        Some(contents) if openmw.ends_with("Contents/MacOS") => contents.join("Resources"),
+        _ => openmw.to_path_buf(),
     }
+}
+
+/// The system this app runs on.
+pub(crate) fn this_os() -> Os {
+    if cfg!(windows) {
+        Os::Windows
+    } else if cfg!(target_os = "macos") {
+        Os::MacOs
+    } else {
+        Os::Linux
+    }
+}
+
+/// A Portable folder only works on the kind of system it was made on.
+fn wrong_system(program: &str, openmw: &Path, os: Os) -> Result<(), String> {
+    let made_on = if program.to_lowercase().ends_with(".exe") {
+        Os::Windows
+    } else if openmw.ends_with("Contents/MacOS") {
+        Os::MacOs
+    } else {
+        Os::Linux
+    };
+    if made_on == os {
+        return Ok(());
+    }
+    Err(format!("This portable folder was made on {}. It only works there.", made_on.display_name()))
 }
 
 fn write_record(root: &Path, record: &InstanceRecord) -> Result<(), String> {
@@ -451,7 +475,7 @@ impl InstanceStore {
         }
         let mut record = read_record(root)?;
         if let Some(p) = &record.program {
-            wrong_system(p, cfg!(windows))?;
+            wrong_system(p, &record.paths.openmw, this_os())?;
         }
         let old = {
             let reg = self.registry.lock().unwrap();
