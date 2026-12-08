@@ -111,16 +111,18 @@
   $effect(() => {
     const stage = oneButton.stage;
     const id = untrack(() => oneButton.id);
-    const screen = { install: "install", configure: "configure", done: "play" }[stage as string];
+    const screen = { details: "install", install: "install", configure: "configure", done: "play" }[stage as string];
     if (screen) untrack(() => openStep(screen, id));
   });
   const oneText = $derived(
-    oneButton.stage === "install"
-      ? "Step 1 of 3: downloading and installing the mods."
-      : oneButton.stage === "configure"
-        ? "Step 2 of 3: setting up OpenMW for the mods."
-        : oneButton.stage === "done"
-          ? "Step 3 of 3: check the results below, then click Play."
+    oneButton.stage === "details"
+      ? "Step 1 of 4: getting the list's details."
+      : oneButton.stage === "install"
+        ? "Step 2 of 4: downloading and installing the mods."
+        : oneButton.stage === "configure"
+          ? "Step 3 of 4: setting up OpenMW for the mods."
+          : oneButton.stage === "done"
+            ? "Step 4 of 4: check the results below, then click Play."
           : `It didn't finish: ${oneButton.message} You can carry on step by step from here.`,
   );
 </script>

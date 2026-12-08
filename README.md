@@ -41,7 +41,7 @@ What has been tested, and what hasn't, is in the [testing details](docs/TESTING.
 
 - See the download and install sizes first.
 - Install a whole list with a Premium account.
-- With a Premium account, set up a new list with one button: install, configure and check, one after the other.
+- With a Premium account, set up a new list with one button: get the details, install, configure and check, one after the other.
 - Install with a Free account, clicking "Slow download" on each Nexus page.
 - See how many mods are downloaded out of the total.
 - See the speed of each file, and the total speed, in MB/s.

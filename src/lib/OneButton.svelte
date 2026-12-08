@@ -29,7 +29,7 @@
     <span class="badge premium">Premium Nexus accounts only</span>
   </div>
   <p>
-    Downloads and installs all the mods, sets up OpenMW for them, then checks the list. You don't need to do anything
+    Gets the list's details, downloads and installs all the mods, sets up OpenMW for them, then checks the list. You don't need to do anything
     while it runs. Large lists can take hours, depending on your connection.
   </p>
   {#if error}<div class="msg err">{error}</div>{/if}

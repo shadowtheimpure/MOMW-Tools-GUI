@@ -45,7 +45,7 @@
       </ol>
       <p>
         <strong>With a Premium Nexus account</strong>, you can do steps 6 to 8 with one button: after Create, click Set
-        up everything. It installs the mods, configures them and checks the list by itself. With a Free account, do the
+        up everything. It gets the list's details, installs the mods, configures them and checks the list by itself. With a Free account, do the
         steps one at a time.
       </p>
       <p>You can stop at any step. My mod lists shows what is left to do.</p>
