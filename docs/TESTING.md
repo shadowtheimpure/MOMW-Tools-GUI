@@ -55,6 +55,7 @@ shadowtheimpure has tested everything here in the real app on Windows, unless a 
 
 - See all your lists in one place, each with its next step.
 - Remove a list from the app without deleting its files.
+- Delete a Standard or a Portable list and its files, after the two confirmations.
 - Delete downloaded files to free space.
 - Choose a default folder for new lists, and check for updates when the app opens.
 - Read the built-in help without the internet.
@@ -104,7 +105,10 @@ Tested only by Claude:
 - The (fake) Nexus key is saved in GNOME Keyring, also when no wallet exists yet. The app starts KWallet itself and uses it directly. Versions 5 and 6 were tested with a pretend KWallet. KeePassXC and other keyrings that support Secret Service should work, but haven't been tested.
 - Nexus links for Free accounts: your own link setting is put back afterwards.
 
-shadowtheimpure also tested the one-button setup for a new list with a Premium account on Linux.
+shadowtheimpure also tested on Linux:
+
+- The one-button setup for a new list, with a Premium account.
+- Deleting a Standard and a Portable list and their files.
 
 ## Updating this app
 
@@ -122,7 +126,6 @@ Tested only by Claude:
 
 ## Not tested yet
 
-- Deleting a list and its files (new). Claude tested it with pretend lists on Windows and Linux.
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files
