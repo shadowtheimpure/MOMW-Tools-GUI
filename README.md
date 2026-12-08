@@ -18,6 +18,18 @@ You need your own copies of Morrowind and OpenMW, the MOMW Tools Pack, and a Nex
 
 What has been tested, and what hasn't, is in the [testing details](docs/TESTING.md).
 
+## Installing
+
+Download the file for your system from the [releases page](https://github.com/shadowtheimpure/MOMW-Tools-GUI/releases).
+
+- **Windows:** download the Windows zip, unzip it, and run `MOMW Tools GUI.exe`. The app has no installer. Windows may show a warning because the program isn't signed.
+- **Linux:** download the AppImage, allow it to run as a program, and open it. It needs a Linux version from about spring 2024 or later (glibc 2.39). The Flatpak version of OpenMW isn't supported.
+- **macOS:** download the macOS zip and unzip it. It runs on Apple Silicon and Intel Macs with macOS 11 or newer. The app isn't signed by Apple, so macOS blocks it the first time: open System Settings > Privacy & Security and click "Open Anyway". The macOS version works only with Premium Nexus accounts and Standard lists.
+
+### Updating
+
+On Windows and Linux, version 0.10.2 and newer offer a new version when the app opens. You can also check in Settings. Versions 0.10.0 and 0.10.1 can't update themselves, so download the new version from the releases page. The macOS version can't update itself yet.
+
 ## Features
 
 ### Setting up
@@ -84,8 +96,6 @@ The [customizing guide](docs/CUSTOMIZING.md) explains how to do this, step by st
 ## Linux notes
 
 Linux doesn't support the Flatpak version of OpenMW. Portable lists on Linux have been tested on Fedora 45 KDE, but not on an exFAT drive.
-
-The AppImage needs a Linux version from about spring 2024 or later (glibc 2.39).
 
 ## Building
 
