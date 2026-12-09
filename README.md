@@ -96,7 +96,9 @@ The [customizing guide](docs/CUSTOMIZING.md) explains how to do this, step by st
 
 ## Linux notes
 
-Linux doesn't support the Flatpak version of OpenMW. Portable lists on Linux have been tested on Fedora 45 KDE, but not on an exFAT drive.
+Don't use the OpenMW from your distro's package manager. Its version may be too old or changed for your distro, and the Flatpak version isn't supported at all. Instead, download OpenMW for Linux from the [OpenMW releases on GitHub](https://github.com/OpenMW/openmw/releases): the file ending in `Linux-64Bit.tar.gz`, not the one with `debug` in its name. Add it on the Locations screen. The app unpacks it without running anything.
+
+Portable lists on Linux have been tested on Fedora 45 KDE, but not on an exFAT drive.
 
 ## Building
 
