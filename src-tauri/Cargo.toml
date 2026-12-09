@@ -1,6 +1,6 @@
 [package]
 name = "momw-tools-gui"
-version = "0.10.8"
+version = "0.10.9"
 description = "A cross-platform GUI for installing Modding-OpenMW.com mod lists with the MOMW Tools Pack"
 license = "MIT"
 edition = "2021"
