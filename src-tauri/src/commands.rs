@@ -217,17 +217,27 @@ pub fn get_downloads_dir(app: AppHandle) -> Option<String> {
     app.path().download_dir().ok().map(|p| p.to_string_lossy().into_owned())
 }
 
-/// Checks a downloaded Tools Pack before anything is extracted.
+/// Checks a downloaded Tools Pack before anything is extracted, or a Tools
+/// Pack folder the user already has.
 #[tauri::command]
 pub async fn inspect_pack_archive(
     store: State<'_, PackStore>,
     path: String,
 ) -> Result<InspectResult, String> {
     let store = store.inner().clone();
-    blocking(move || store.inspect_archive(&PathBuf::from(path))).await
+    blocking(move || {
+        let path = PathBuf::from(path);
+        if path.is_dir() {
+            store.inspect_folder(&path)
+        } else {
+            store.inspect_archive(&path)
+        }
+    })
+    .await
 }
 
-/// Extract and register a pack. Emits `pack-install-progress` events.
+/// Extract and register a pack, or use a folder where it is. Emits
+/// `pack-install-progress` events while extracting.
 #[tauri::command]
 pub async fn install_pack_archive(
     app: AppHandle,
@@ -236,7 +246,11 @@ pub async fn install_pack_archive(
 ) -> Result<InstalledPack, String> {
     let store = store.inner().clone();
     blocking(move || {
-        store.install(&PathBuf::from(path), &mut |p| {
+        let path = PathBuf::from(path);
+        if path.is_dir() {
+            return store.add_folder(&path);
+        }
+        store.install(&path, &mut |p| {
             let _ = app.emit("pack-install-progress", p);
         })
     })
@@ -255,7 +269,8 @@ pub fn set_current_pack(store: State<'_, PackStore>, version: String) -> Result<
     store.set_current(&version)
 }
 
-/// Deletes a Tools Pack that isn't in use. Only folders inside the app's own packs folder are deleted.
+/// Deletes a Tools Pack that isn't in use. Only folders inside the app's own
+/// packs folder are deleted; the user's own folder is only taken off the list.
 #[tauri::command]
 pub async fn remove_pack(store: State<'_, PackStore>, version: String) -> Result<(), String> {
     let store = store.inner().clone();

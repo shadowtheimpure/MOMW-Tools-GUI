@@ -22,6 +22,8 @@ export interface InstalledPack {
   installedAt: number;
   sourceFile: string;
   components: Component[];
+  /** The user's own folder, used where it is. Never changed or deleted. */
+  inPlace: boolean;
 }
 
 /** The app's own settings. */
@@ -73,6 +75,8 @@ export interface InspectResult {
   warnings: string[];
   canInstall: boolean;
   alreadyInstalled: boolean;
+  /** A folder to use where it is, not a downloaded file. */
+  isFolder: boolean;
 }
 
 export interface InstallProgress {

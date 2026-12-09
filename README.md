@@ -36,6 +36,7 @@ Version 0.10.2 and newer offer a new version when the app opens. You can also ch
 
 - See what you need before you start, on a welcome screen when the app first opens.
 - Add the MOMW Tools Pack from a downloaded file. The app checks the file first, and then checks that the tools start.
+- Or use a Tools Pack folder you already have, where it is. The app checks it the same way, and never changes or deletes it.
 - Sign in to Nexus Mods on its website, with a Premium or a Free account. The key is kept in your system's password storage, never in a mod list's folder.
 - Choose a mod list, then review your choices before anything is created.
 - Follow the steps in the menu. Finished steps are ticked, and a Continue button goes to the next one.
@@ -143,7 +144,7 @@ The app never downloads the pack. The user downloads it from the official page; 
 
 1. checks the archive's file list before writing anything: correct OS and CPU, required tools present, `version.txt` readable, no paths escaping the folder, not truncated, sane size;
 2. compares the pack version with the tested-versions table in `src-tauri/src/domain/compat.rs` (minimum **1.58**, tested **1.60**);
-3. extracts into its own data folder under `packs/<version>/` (never Program Files), keeping earlier versions for rollback;
+3. extracts into its own data folder under `packs/<version>/` (never Program Files), keeping earlier versions for rollback. A folder the user already has gets the same checks and is used where it is, without being copied or changed;
 4. makes tools executable (macOS/Linux), clears the macOS quarantine flag, and runs a quick check that the tools start.
 
 Never run the app as administrator/root: MOMW Configurator refuses to run elevated.

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Step 1: add the MOMW Tools Pack from a downloaded file.
+  // Step 1: add the MOMW Tools Pack from a downloaded file, or use a Tools Pack folder the user already has.
   import { onMount } from "svelte";
   import ErrorBox from "../ErrorBox.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
@@ -98,6 +98,16 @@
     if (typeof picked === "string") await choose(picked);
   }
 
+  // A pack the user unpacked themselves, used where it is.
+  async function browseFolder() {
+    const picked = await open({
+      multiple: false,
+      directory: true,
+      title: "Select your MOMW Tools Pack folder",
+    });
+    if (typeof picked === "string") await choose(picked);
+  }
+
   async function choose(path: string) {
     inspection = null;
     inspectError = "";
@@ -173,7 +183,8 @@
     <h1>MOMW Tools Pack</h1>
     <p class="muted">
       The Tools Pack is a free set of modding tools from Modding-OpenMW.com. This app uses them for you, so you never
-      have to open them yourself. Download the pack, then the app checks it and sets it up.
+      have to open them yourself. Download the pack, then the app checks it and sets it up. If you already have the pack
+      unpacked, the app can use that folder where it is.
     </p>
   </header>
 
@@ -192,7 +203,10 @@
       <div class="row spread">
         <div>
           <h2>Tools Pack {cur.version} is installed</h2>
-          <div class="muted small">Added {formatAge(cur.installedAt)}. You only need a new one when Modding-OpenMW.com says so.</div>
+          <div class="muted small">
+            Added {formatAge(cur.installedAt)}{cur.inPlace ? ", using your own folder" : ""}. You only need a new one when
+            Modding-OpenMW.com says so.
+          </div>
         </div>
         <button class="primary" onclick={startImport}>Add a newer pack…</button>
       </div>
@@ -217,7 +231,13 @@
 
     <details class="card">
       <summary>Advanced</summary>
-      <p class="muted small">Added from <span class="mono">{cur.sourceFile}</span></p>
+      {#if cur.inPlace}
+        <p class="muted small">
+          Uses your folder <span class="mono">{cur.dir}</span> where it is. The app doesn't change or delete it.
+        </p>
+      {:else}
+        <p class="muted small">Added from <span class="mono">{cur.sourceFile}</span></p>
+      {/if}
       <table class="kv versions">
         <tbody>
           {#each cur.components as c}
@@ -233,10 +253,17 @@
         <h3>Other versions you added</h3>
         {#each status.installed.filter((p) => p.version !== cur.version) as p}
           <div class="row spread other">
-            <span>Tools Pack {p.version} <span class="muted small">· added {formatAge(p.installedAt)}</span></span>
+            <span
+              >Tools Pack {p.version}
+              <span class="muted small">· added {formatAge(p.installedAt)}{p.inPlace ? ", your own folder" : ""}</span></span
+            >
             <span class="row">
               <button onclick={() => useVersion(p.version)}>Use this version</button>
-              <button class="danger" onclick={() => removeVersion(p.version)}>Remove</button>
+              {#if p.inPlace}
+                <button title="Your folder isn't deleted." onclick={() => removeVersion(p.version)}>Take off the list</button>
+              {:else}
+                <button class="danger" onclick={() => removeVersion(p.version)}>Remove</button>
+              {/if}
             </span>
           </div>
         {/each}
@@ -265,7 +292,7 @@
     <div class="card step">
       <div class="step-num">2</div>
       <div class="step-body">
-        <h2>Select the downloaded file</h2>
+        <h2>Select the downloaded file, or your own Tools Pack folder</h2>
 
         {#if found && !inspection && !inspecting}
           <div class="found">
@@ -278,11 +305,16 @@
 
         <div class="drop" class:over={dragOver}>
           <button onclick={browse} disabled={installing || inspecting}>Browse…</button>
-          <span class="muted">or drag the file onto this window</span>
+          <span class="muted">or drag the file or folder onto this window</span>
         </div>
+        <p class="muted small folder-note">
+          Already have the pack unpacked?
+          <button class="link" onclick={browseFolder} disabled={installing || inspecting}>Use your folder where it is…</button>
+          The app checks it and uses it without copying or changing it.
+        </p>
 
         {#if inspecting}
-          <p class="muted">Checking the file… This takes a few seconds.</p>
+          <p class="muted">Checking… This takes a few seconds.</p>
         {/if}
         {#if inspectError}
           <ErrorBox text={inspectError} />
@@ -300,7 +332,11 @@
                   {/if}
                 </h3>
                 <div class="muted small">
-                  <span class="mono">{r.fileName}</span> · {r.fileCount} files · {formatBytes(r.totalBytes)} unpacked
+                  {#if r.isFolder}
+                    Your folder <span class="mono">{r.archivePath}</span> · {r.fileCount} files · {formatBytes(r.totalBytes)}
+                  {:else}
+                    <span class="mono">{r.fileName}</span> · {r.fileCount} files · {formatBytes(r.totalBytes)} unpacked
+                  {/if}
                 </div>
               </div>
             </div>
@@ -312,7 +348,9 @@
               <div class="msg warn">{w}</div>
             {/each}
             {#if r.alreadyInstalled && r.canInstall}
-              <div class="msg warn">This version is already imported. Importing again will replace it.</div>
+              <div class="msg warn">
+                This version is already added. {r.isFolder ? "Using this folder" : "Adding it again"} will replace it.
+              </div>
             {/if}
 
             {#if installing}
@@ -320,19 +358,23 @@
                 <div class="progress"><div style="width: {pct}%"></div></div>
                 <div class="row spread small">
                   <span class="muted">
-                    {#if !progress || progress.phase === "checking"}Checking…
+                    {#if !progress || progress.phase === "checking" || r.isFolder}Checking…
                     {:else if progress.phase === "extracting"}
                       Unpacking {formatBytes(progress.doneBytes)} of {formatBytes(progress.totalBytes)}
                     {:else}Finishing up…{/if}
                   </span>
-                  <button onclick={() => api.cancelPackInstall()}>Cancel</button>
+                  {#if !r.isFolder}<button onclick={() => api.cancelPackInstall()}>Cancel</button>{/if}
                 </div>
                 {#if progress?.currentFile}<div class="mono muted small file">{progress.currentFile}</div>{/if}
               </div>
             {:else}
               <div class="row actions">
-                <button class="primary" disabled={!r.canInstall} onclick={install}>Install Tools Pack</button>
-                <button onclick={browse}>Choose a different file</button>
+                <button class="primary" disabled={!r.canInstall} onclick={install}>
+                  {r.isFolder ? "Use this folder" : "Install Tools Pack"}
+                </button>
+                <button onclick={r.isFolder ? browseFolder : browse}>
+                  {r.isFolder ? "Choose a different folder" : "Choose a different file"}
+                </button>
               </div>
             {/if}
             {#if installError}
@@ -429,6 +471,9 @@
   }
   .result {
     margin-top: 14px;
+  }
+  .folder-note {
+    margin: 10px 0 0;
   }
   .actions {
     margin-top: 12px;

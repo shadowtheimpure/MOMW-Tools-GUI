@@ -35,7 +35,10 @@
         top of the menu to go to the next one. A tick shows a step that is done. Grey steps can't be done yet.
       </p>
       <ol>
-        <li><strong>Tools Pack:</strong> click Open download page and save the file. Then select it and click Install Tools Pack.</li>
+        <li>
+          <strong>Tools Pack:</strong> click Open download page and save the file. Then select it and click Install Tools Pack.
+          If you already have the pack unpacked, click Use your folder where it is… instead.
+        </li>
         <li><strong>Nexus account:</strong> sign in. Most mods come from Nexus Mods.</li>
         <li><strong>Choose a mod list:</strong> pick a list, a type, a name and a place for it.</li>
         <li><strong>Locations:</strong> show the app where Morrowind and OpenMW are. OpenMW can be a folder, a zip file, its Windows installer, or its macOS .dmg file. The app takes OpenMW out of these without running anything. If OpenMW then doesn't start, run <code>vc_redist.x64.exe</code> in OpenMW's <code>redist</code> folder. Give each copy a name when you add it, so you can tell the official OpenMW from a fork; Rename changes it later. A copy the app unpacked can be deleted there with Delete…, once no mod list uses it. Your own OpenMW folders are only taken off the list.</li>
