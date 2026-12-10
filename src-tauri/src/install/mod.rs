@@ -197,6 +197,8 @@ impl Jobs {
 
 /// How long umo gets to save its records after Stop. Shorter than the wait in
 /// `Jobs::shut_down`.
+/// umo's last messages kept for the details.
+const DETAIL_LINES: usize = 400;
 const STOP_TIME: Duration = Duration::from_secs(4);
 
 pub struct Request<'a> {
@@ -288,13 +290,14 @@ pub fn run(
 ) -> Result<Outcome, String> {
     let args: Vec<&str> = match req.kind {
         Kind::Configure | Kind::Cleanup => return Err("umo doesn't do this.".into()),
-        Kind::Details => vec!["sync", req.mod_list],
+        // Verbose goes to stderr: each mod's error, for the details.
+        Kind::Details => vec!["sync", req.mod_list, "--verbose"],
         Kind::Install => {
             // umo listens here; a second one would fail part-way.
             TcpListener::bind(nxm::UMO).map_err(|_| {
                 "umo is already running, or another program uses its port (6666). Close it and try again."
             })?;
-            vec!["install", req.mod_list, "--no-gui", "--no-notifications"]
+            vec!["install", req.mod_list, "--no-gui", "--no-notifications", "--verbose"]
         }
     };
     let mut cmd = req.umo.command(Some(req.key))?;
@@ -424,7 +427,7 @@ fn follow(
         while r.read_until(b'\n', &mut buf).is_ok_and(|n| n > 0) {
             let mut t = tail2.lock().unwrap();
             t.push_back(String::from_utf8_lossy(&buf).trim_end().to_string());
-            if t.len() > 40 {
+            if t.len() > DETAIL_LINES {
                 t.pop_front();
             }
             buf.clear();

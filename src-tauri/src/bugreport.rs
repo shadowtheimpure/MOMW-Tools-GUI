@@ -29,7 +29,8 @@ pub fn text(f: &Facts, home: Option<&str>, user: Option<&str>) -> String {
     if let Some(o) = &f.outcome {
         out.push(format!("Result: {o}"));
     }
-    let tail = |lines: Vec<&str>| lines[lines.len().saturating_sub(40)..].join("\n");
+    // The tools run with --verbose; the cause is usually near the end.
+    let tail = |lines: Vec<&str>| lines[lines.len().saturating_sub(REPORT_LINES)..].join("\n");
     if !f.details.trim().is_empty() {
         out.push(format!("\nDetails:\n{}", tail(f.details.lines().collect())));
     }
@@ -39,9 +40,14 @@ pub fn text(f: &Facts, home: Option<&str>, user: Option<&str>) -> String {
     hide(&out.join("\n"), home, user)
 }
 
+const REPORT_LINES: usize = 200;
+
+/// Parts of a download link that belong to the user's account.
+const LINK_SECRETS: [&str; 6] = ["user_id", "key", "md5", "expires", "token", "apikey"];
+
 /// Take out the home folder, the user name and anything like a key.
 pub fn hide(text: &str, home: Option<&str>, user: Option<&str>) -> String {
-    let mut t = text.to_string();
+    let mut t = hide_link_parts(text);
     if let Some(h) = home.filter(|h| h.len() > 3) {
         t = t.replace(h, "~");
         // Windows paths are also written with forward slashes.
@@ -67,6 +73,29 @@ pub fn hide(text: &str, home: Option<&str>, user: Option<&str>) -> String {
             }
         })
         .collect()
+}
+
+/// `?user_id=123&key=abc` becomes `?user_id=[hidden]&key=[hidden]`.
+fn hide_link_parts(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = rest.find(['?', '&']) {
+        out.push_str(&rest[..=i]);
+        rest = &rest[i + 1..];
+        let name_end =
+            rest.find('=').filter(|&e| rest[..e].chars().all(|c| c.is_ascii_alphanumeric() || c == '_'));
+        if let Some(e) = name_end.filter(|&e| LINK_SECRETS.iter().any(|s| s.eq_ignore_ascii_case(&rest[..e])))
+        {
+            let value_end = rest[e + 1..]
+                .find(|c: char| c == '&' || c.is_whitespace() || "\"'<>)".contains(c))
+                .map_or(rest.len(), |v| e + 1 + v);
+            out.push_str(&rest[..=e]);
+            out.push_str("[hidden]");
+            rest = &rest[value_end..];
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 #[cfg(test)]
@@ -99,5 +128,20 @@ key=abcDEF123ghiJKL456mnoPQR789stuVWX0yzABC12--abcdef1234567890ABCDEF=="
             hide("OpenMW 0.51.0 https://example.com/a/b", None, None),
             "OpenMW 0.51.0 https://example.com/a/b"
         );
+        // Download links carry the account.
+        assert_eq!(
+            hide(
+                "GET https://cf-files.nexusmods.com/f/a.7z?md5=Ab1&expires=1765&user_id=4242 done",
+                None,
+                None
+            ),
+            "GET https://cf-files.nexusmods.com/f/a.7z?md5=[hidden]&expires=[hidden]&user_id=[hidden] done"
+        );
+        assert_eq!(hide("x?file_id=12&key=zz9\"", None, None), "x?file_id=12&key=[hidden]\"");
+        assert_eq!(hide("a & b ? c=1", None, None), "a & b ? c=1");
+        let long: Vec<String> = (0..300).map(|n| format!("line {n}")).collect();
+        let f = Facts { log: long, ..f };
+        let t = text(&f, None, None);
+        assert!(t.contains("line 299") && t.contains("line 100") && !t.contains("line 99\n"), "{t}");
     }
 }

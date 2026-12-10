@@ -281,7 +281,7 @@ fn portable_tools(
         }
         fs::create_dir_all(&out).map_err(|e| format!("Couldn't create {}: {e}.", out.display()))?;
         let mut cmd = process::command(req.inst.tool(req.platform, req.pack_dir, ToolRole::GoCoverify));
-        cmd.current_dir(&p.state).arg("--config").arg(&settings);
+        cmd.current_dir(&p.state).arg("--config").arg(&settings).arg("--verbose");
         cmd.arg("--openmw-config").arg(&cfg).arg("--output-dir").arg(&out);
         // The same ones the configurator leaves out.
         for name in [
