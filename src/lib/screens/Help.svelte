@@ -153,6 +153,12 @@
       <ul>
         <li>Add mod files… and Add folders… can take several at once. They open .zip, .7z, .rar and .tar.gz files.</li>
         <li>Choose where each mod loads. If two load in the same place, the lower one wins.</li>
+        <li>
+          To change the order, drag a mod by its handle (⠿), or use Top, Up, Down and Bottom. The handle also moves with the
+          arrow keys, Home and End.
+        </li>
+        <li>With more than three mods, each shows one line. Click Show parts and where it loads to change it.</li>
+        <li>To place a mod before or after one of the list's mods, type part of that mod's name in Find a mod.</li>
         <li>If a mod has several parts, tick the ones you want. Its readme may help.</li>
         <li>Click Save changes when you are done.</li>
       </ul>

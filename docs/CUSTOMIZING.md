@@ -165,9 +165,16 @@ Each of your mods has a **Loads** setting:
 | **before** a mod you pick | That mod should win over yours. |
 | **after** a mod you pick | Your mod needs that mod, or should win over it, but doesn't have to be last. |
 
+To pick the mod quickly, type part of its name in **Find a mod**. The list next to it then shows only the mods that match.
+
 After you change this, click **Save changes** and run **Configure**.
 
-**Two of your mods in the same place?** The lower one on the screen loads later, so it wins. Use **Up** and **Down** to change the order.
+**Two of your mods in the same place?** The lower one on the screen loads later, so it wins. To change the order:
+- Drag a mod by its handle (⠿) to where you want it.
+- Or use **Top**, **Up**, **Down** and **Bottom**.
+- Or click the handle and use the arrow keys, **Home** and **End**.
+
+With more than three mods, each one shows on a single line with where it loads. Click **Show parts and where it loads** to change it, or **Show all parts** to open them all.
 
 ![A mod set to load after Tamriel Rebuilt, with Loads, Up and Down marked](images/customize-place.png)
 

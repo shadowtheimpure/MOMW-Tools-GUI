@@ -18,6 +18,11 @@
   let done = $state("");
   let problems = $state<{ name: string; why: string }[]>([]);
   let removing = $state("");
+  // Mods whose parts are shown. With a few mods, all are.
+  let openIds = $state<Record<string, boolean>>({});
+  let finding = $state<Record<string, string>>({});
+  let dragging = $state("");
+  let cards: HTMLElement[] = $state([]);
 
   let changed = $derived(!loading && JSON.stringify(mods) !== saved);
   let ready = $derived((!list?.installedVersion || agreed) && !working);
@@ -115,9 +120,61 @@
     }
   }
 
-  function move(i: number, by: number) {
-    const [m] = mods.splice(i, 1);
-    mods.splice(i + by, 0, m);
+  function moveTo(from: number, to: number) {
+    to = Math.max(0, Math.min(mods.length - 1, to));
+    if (to === from) return;
+    const [m] = mods.splice(from, 1);
+    mods.splice(to, 0, m);
+  }
+
+  const isOpen = (m: OwnMod) => openIds[m.id] ?? (mods.length <= 3 || choices(m).length > 0);
+  const nameOf = (key: string) => listMods.find((l) => l.key === key)?.name ?? key;
+  function where(m: OwnMod): string {
+    if (!m.on) return "Not used";
+    return m.place.at === "end" ? "After the whole list" : `${m.place.at === "before" ? "Before" : "After"} ${nameOf(m.place.key)}`;
+  }
+
+  // The list's mods that match what was typed, and the chosen one.
+  function shown(m: OwnMod): ModChoice[] {
+    const q = (finding[m.id] ?? "").trim().toLowerCase();
+    return q ? listMods.filter((l) => l.key === m.place.key || l.name.toLowerCase().includes(q)) : listMods;
+  }
+  function find(m: OwnMod, text: string) {
+    finding[m.id] = text;
+    const q = text.trim().toLowerCase();
+    const first = q && listMods.find((l) => l.name.toLowerCase().includes(q));
+    if (first) m.place.key = first.key;
+  }
+
+  // Dragging by the handle, with the mouse or a finger.
+  function grab(e: PointerEvent, m: OwnMod) {
+    if (e.button !== 0) return;
+    dragging = m.id;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+  function drag(e: PointerEvent) {
+    if (!dragging) return;
+    const from = mods.findIndex((m) => m.id === dragging);
+    // The first card whose middle is below the pointer.
+    let to = cards.findIndex((c) => {
+      const r = c?.getBoundingClientRect();
+      return r && e.clientY < r.top + r.height / 2;
+    });
+    if (to === -1) to = mods.length - 1;
+    else if (to > from) to -= 1;
+    moveTo(from, to);
+  }
+  function drop() {
+    dragging = "";
+  }
+  function keys(e: KeyboardEvent, i: number) {
+    const to = { ArrowUp: i - 1, ArrowDown: i + 1, Home: 0, End: mods.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    moveTo(i, to);
+    // Keep the handle focused where the mod went.
+    queueMicrotask(() => cards[Math.max(0, Math.min(mods.length - 1, to))]?.querySelector<HTMLElement>(".handle")?.focus());
   }
 </script>
 
@@ -171,19 +228,48 @@
       </div>
     </div>
 
+    {#if mods.length > 3}
+      <div class="row">
+        <button onclick={() => (openIds = Object.fromEntries(mods.map((m) => [m.id, true])))}>Show all parts</button>
+        <button onclick={() => (openIds = Object.fromEntries(mods.map((m) => [m.id, false])))}>Hide all parts</button>
+      </div>
+    {/if}
+
     {#each mods as m, i (m.id)}
-      <div class="card">
+      <div class="card" class:slim={!isOpen(m)} class:lifted={dragging === m.id} bind:this={cards[i]}>
         <div class="top">
-          <label class="tick">
-            <input type="checkbox" bind:checked={m.on} />
-            <strong class:muted={!m.on}>{m.name}</strong>
-          </label>
+          <span class="name">
+            {#if mods.length > 1}
+              <button
+                class="handle"
+                title="Drag to move, or use the arrow keys"
+                aria-label="Move {m.name}: drag, or use the arrow keys, Home and End"
+                onpointerdown={(e) => grab(e, m)}
+                onpointermove={drag}
+                onpointerup={drop}
+                onpointercancel={drop}
+                onkeydown={(e) => keys(e, i)}>⠿</button
+              >
+            {/if}
+            <label class="tick">
+              <input type="checkbox" bind:checked={m.on} />
+              <strong class:muted={!m.on}>{m.name}</strong>
+            </label>
+          </span>
           <span class="row">
-            <button disabled={i === 0} onclick={() => move(i, -1)} aria-label="Move {m.name} up">Up</button>
-            <button disabled={i === mods.length - 1} onclick={() => move(i, 1)} aria-label="Move {m.name} down">Down</button>
+            <button disabled={i === 0} onclick={() => moveTo(i, 0)} aria-label="Move {m.name} to the top">Top</button>
+            <button disabled={i === 0} onclick={() => moveTo(i, i - 1)} aria-label="Move {m.name} up">Up</button>
+            <button disabled={i === mods.length - 1} onclick={() => moveTo(i, i + 1)} aria-label="Move {m.name} down">Down</button>
+            <button disabled={i === mods.length - 1} onclick={() => moveTo(i, mods.length - 1)} aria-label="Move {m.name} to the bottom">Bottom</button>
             <button disabled={!ready || changed} onclick={() => (removing = m.id)}>Remove…</button>
           </span>
         </div>
+        {#if !isOpen(m)}
+          <div class="line muted small">
+            <span>{where(m)}</span>
+            <button class="link" onclick={() => (openIds[m.id] = true)}>Show parts and where it loads</button>
+          </div>
+        {/if}
 
         {#if removing === m.id}
           <div class="msg warn flow">
@@ -196,7 +282,10 @@
           </div>
         {/if}
 
-        {#if m.on}
+        {#if m.on && isOpen(m)}
+          {#if mods.length > 3}
+            <button class="link small" onclick={() => (openIds[m.id] = false)}>Hide parts</button>
+          {/if}
           <div class="line">
             <span>Loads</span>
             <select
@@ -212,13 +301,21 @@
               <option value="after" disabled={!listMods.length}>after</option>
             </select>
             {#if m.place.at !== "end"}
+              <input
+                class="find"
+                type="search"
+                placeholder="Find a mod"
+                aria-label="Find the mod to place {m.name} next to"
+                value={finding[m.id] ?? ""}
+                oninput={(e) => find(m, e.currentTarget.value)}
+              />
               <select class="wide" aria-label="Mod to place {m.name} next to" bind:value={m.place.key}>
                 {#if !listMods.some((l) => l.key === m.place.key)}
                   <option value={m.place.key}>{m.place.key} (not on the list now)</option>
                 {/if}
                 {#each categories as c (c)}
                   <optgroup label={words(c)}>
-                    {#each listMods.filter((l) => l.category === c) as l (l.key)}
+                    {#each shown(m).filter((l) => l.category === c) as l (l.key)}
                       <option value={l.key}>{l.name}{l.off ? " (off)" : ""}</option>
                     {/each}
                   </optgroup>
@@ -267,7 +364,8 @@
     {/each}
     {#if mods.length > 1}
       <p class="muted small">
-        If two mods load in the same place, the lower one wins. Use Up and Down to change that.
+        If two mods load in the same place, the lower one wins. Drag a mod by its handle, or use Top, Up, Down and Bottom, to
+        change that. Then save.
       </p>
     {/if}
   {/if}
@@ -292,6 +390,43 @@
   }
   .top {
     justify-content: space-between;
+  }
+  .name {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+  }
+  .handle {
+    cursor: grab;
+    touch-action: none;
+    padding: 2px 8px;
+    font-size: 16px;
+    line-height: 1;
+  }
+  .slim {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .slim .line {
+    margin: 2px 0 0;
+  }
+  .lifted {
+    outline: 2px solid var(--accent, #d9a441);
+  }
+  .lifted .handle {
+    cursor: grabbing;
+  }
+  .find {
+    width: 140px;
+  }
+  .link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--accent, #d9a441);
+    text-decoration: underline;
+    cursor: pointer;
   }
   .line {
     margin: 6px 0;
