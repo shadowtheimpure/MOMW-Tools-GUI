@@ -33,7 +33,22 @@ pub fn applied(inst: &Instance) {
     let _ = fs::remove_file(inst.paths().state.join(PENDING));
 }
 
+/// Mods by their key, and single plugins as `key:plugin` (keys never hold a
+/// `:`). A plugin can be off in a mod that is on, such as one patch among many.
 pub type Off = BTreeSet<String>;
+
+/// The name for one plugin of a list mod that is turned off.
+pub fn plugin_key(m: &ListMod, plugin: &str) -> String {
+    format!("{}:{plugin}", m.key())
+}
+
+/// A mod key, or the mod key and plugin of a single plugin.
+fn split(entry: &str) -> (&str, Option<&str>) {
+    match entry.split_once(':') {
+        Some((key, plugin)) => (key, Some(plugin)),
+        None => (entry, None),
+    }
+}
 
 pub fn load(inst: &Instance) -> Off {
     let file = inst.paths().state.join(FILE);
@@ -48,7 +63,8 @@ pub fn save(inst: &Instance, off: &Off) -> Result<(), String> {
         return Ok(());
     }
     let state = inst.paths().state;
-    if before.difference(off).next().is_some() {
+    // A plugin turned on again is still there; a mod may have to be downloaded.
+    if before.difference(off).any(|e| split(e).1.is_none()) {
         crate::instance::update::begin_changes(inst)?;
     }
     mark_pending(inst)?;
@@ -60,7 +76,10 @@ pub fn save(inst: &Instance, off: &Off) -> Result<(), String> {
 pub fn forget_gone(inst: &Instance, mods: &[ListMod]) -> Result<(), String> {
     let mut off = load(inst);
     let before = off.len();
-    off.retain(|k| mods.iter().any(|m| m.key() == *k));
+    off.retain(|e| {
+        let (key, plugin) = split(e);
+        mods.iter().any(|m| m.key() == key && plugin.is_none_or(|p| m.plugins.iter().any(|x| x == p)))
+    });
     if mods.is_empty() || off.len() == before {
         return Ok(());
     }
@@ -87,6 +106,16 @@ impl Plan {
         self.off.contains(&m.key())
     }
 
+    /// Plugins turned off on their own, in mods that are on.
+    fn plugins_off(&self) -> HashSet<String> {
+        self.mods
+            .iter()
+            .filter(|m| !self.is_off(m))
+            .flat_map(|m| m.plugins.iter().filter(|p| self.off.contains(&plugin_key(m, p))))
+            .map(|p| p.to_lowercase())
+            .collect()
+    }
+
     /// umo can skip this mod without also skipping one that is on.
     pub fn umo_can_skip(&self, m: &ListMod) -> bool {
         let part = sanitize(&m.dir).to_lowercase();
@@ -101,8 +130,13 @@ impl Plan {
     /// the list or renamed them.
     pub fn outdated(&self) -> Vec<String> {
         let gone = |key: &str| !self.mods.iter().any(|m| m.key() == key);
-        let off = self.off.iter().filter(|k| gone(k)).map(|k| {
-            format!("You turned off {k}, but the list no longer has a mod with that name. If it was renamed, turn it off again in Choose mods.")
+        let plugin_gone = |key: &str, p: &str| {
+            !self.mods.iter().any(|m| m.key() == key && m.plugins.iter().any(|x| x == p))
+        };
+        let off = self.off.iter().filter_map(move |e| match split(e) {
+            (k, None) if gone(k) => Some(format!("You turned off {k}, but the list no longer has a mod with that name. If it was renamed, turn it off again in Choose mods.")),
+            (k, Some(p)) if plugin_gone(k, p) => Some(format!("You turned off the plugin {p} of {k}, but that mod no longer has it. If it was renamed, turn it off again in Choose mods.")),
+            _ => None,
         });
         let own = self.own.iter().filter(|o| o.on && o.place.at != At::End && gone(&o.place.key)).map(|o| {
             format!("Your mod {} was placed next to {}, which is no longer on the list. It now loads after the whole list.", o.name, o.place.key)
@@ -154,6 +188,7 @@ impl Plan {
             mods.iter().flat_map(|m| m.plugins.iter().map(|p| p.to_lowercase())).collect()
         };
         let (off_files, on_files) = (names(&off), names(&on));
+        let plugins_off = self.plugins_off();
 
         let all = entries(text);
         let mut lines = vec![];
@@ -176,7 +211,7 @@ impl Plan {
             let name = v.to_lowercase();
             let listed = off_files.contains(&name) && !on_files.contains(&name) && !kept.contains(&name);
             // Files the site doesn't list, but that only these mods have.
-            if listed || (gone.contains(&name) && !kept.contains(&name)) {
+            if listed || plugins_off.contains(&name) || (gone.contains(&name) && !kept.contains(&name)) {
                 lines.push(format!("{k}={v}"));
             }
         }
@@ -305,6 +340,64 @@ mod tests {
         // umo takes the "-" out of what it is told, so this never matches.
         assert_eq!(plan(&["Weapons/Sword-Mod"]).umo_skip(), None);
         assert_eq!(plan(&["Gone/Mod"]).umo_skip(), None);
+    }
+
+    /// One patch among many can be left out, keeping its mod's folders and
+    /// other plugins. Like MOMW Patches, which has a patch for a mod that may be off.
+    #[test]
+    fn takes_single_plugins_out() {
+        let t = std::env::temp_dir();
+        let list = t.join("mods/starter");
+        let mut p = plan(&["Land/Big:big.esm", "Weapons/Sheath:Gone.esp"]);
+        p.mods.push(m("ModPatches", "Patches", &["Patches"], &["One.esp", "Backpack Patch.esp"]));
+        p.off.insert("ModPatches/Patches:Backpack Patch.esp".into());
+        let l = list.to_string_lossy().replace('\\', "/");
+        let text = format!(
+            "data=\"{l}/Land/Big/00 Core\"\ndata=\"{l}/ModPatches/Patches\"\n\
+             content=One.esp\ncontent=backpack patch.esp\ncontent=Sheath.esp\ngroundcover=big.esm\n"
+        );
+        let new = p.apply(&text, &t, &list).unwrap();
+        let left: Vec<String> = entries(&new).into_iter().map(|(k, v)| format!("{k}={v}")).collect();
+        assert_eq!(
+            left,
+            [
+                format!("data={l}/Land/Big/00 Core").as_str(),
+                &format!("data={l}/ModPatches/Patches"),
+                "content=One.esp",
+                "content=Sheath.esp",
+            ]
+        );
+        // Single plugins aren't skipped by umo: their mod is still needed.
+        assert_eq!(p.umo_skip(), None);
+        // A plugin the list no longer has is said once, then forgotten.
+        assert_eq!(
+            p.outdated(),
+            ["You turned off the plugin Gone.esp of Weapons/Sheath, but that mod no longer has it. If it was renamed, turn it off again in Choose mods."]
+        );
+    }
+
+    #[test]
+    fn turning_a_plugin_on_again_needs_no_install() {
+        let t = std::env::temp_dir().join(format!("momw-skip-{}", new_id()));
+        let store = InstanceStore::load(t.join("app")).unwrap();
+        let i = store.create_portable(&t.join("pb"), "T", "starter").unwrap();
+        let changing = || crate::instance::update::is_changing(&i);
+        save(&i, &["Land/Big:big.esm".to_string()].into()).unwrap();
+        save(&i, &Off::new()).unwrap();
+        assert!(is_pending(&i) && !changing());
+        save(&i, &["Land/Big".to_string()].into()).unwrap();
+        save(&i, &Off::new()).unwrap();
+        assert!(changing(), "a mod turned on again may have to be downloaded");
+
+        let mods = plan(&[]).mods;
+        let off: Off = ["Land/Big:big.esm", "Land/Big:gone.esm", "Gone/Mod:x.esp", "Land/Big"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        save(&i, &off).unwrap();
+        forget_gone(&i, &mods).unwrap();
+        assert_eq!(load(&i), ["Land/Big".to_string(), "Land/Big:big.esm".to_string()].into());
+        let _ = fs::remove_dir_all(&t);
     }
 
     #[test]

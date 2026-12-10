@@ -250,7 +250,7 @@
         {#if report.needs.length}
           <div class="msg warn">
             These mod files need another one that is missing or loads too late, so the game won't start. On My mod lists, use
-            Choose mods or My own mods to add, turn on or move the needed mod, or turn off the mod that needs it.
+            Choose mods or My own mods to add, turn on or move the needed mod, or turn off the mod or plugin that needs it.
           </div>
           {#each report.needs as n}<div class="item">{n}</div>{/each}
         {/if}

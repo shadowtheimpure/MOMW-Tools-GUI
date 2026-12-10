@@ -218,6 +218,16 @@ export interface ModChoice {
   off: boolean;
   /** Off, but umo can't leave it out of the download. */
   stillDownloaded: boolean;
+  plugins: PluginChoice[];
+}
+
+/** One plugin of a list's mod. */
+export interface PluginChoice {
+  file: string;
+  /** Turned off on its own. */
+  off: boolean;
+  /** The plugins it needs, if it is installed. */
+  needs: string[];
 }
 
 export interface Storage {

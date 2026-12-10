@@ -136,7 +136,7 @@ fn change_mods(inst: &Instance, plan: &Plan) -> Result<(), String> {
         return Ok(());
     }
     Err(format!(
-        "Some plugins need another plugin that isn't there, or that loads too late. On My mod lists, use Choose mods or My own mods to add, turn on or move the needed mod, or turn off the mod that needs it.\n{}\n",
+        "Some plugins need another plugin that isn't there, or that loads too late. On My mod lists, use Choose mods or My own mods to add, turn on or move the needed mod, or turn off the mod or plugin that needs it.\n{}\n",
         needs.join("\n")
     ))
 }

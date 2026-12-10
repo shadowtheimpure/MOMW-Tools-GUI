@@ -128,6 +128,7 @@
         <thead><tr><th>You want to</th><th>Click</th><th>Then run</th></tr></thead>
         <tbody>
           <tr><td>Turn mods off</td><td>Choose mods…</td><td>Configure</td></tr>
+          <tr><td>Turn single plugins off or on</td><td>Choose mods…, then Plugins</td><td>Configure</td></tr>
           <tr><td>Turn mods back on</td><td>Choose mods…</td><td>Install, then Configure</td></tr>
           <tr><td>Add your own mods</td><td>My own mods…</td><td>Configure</td></tr>
           <tr><td>Update the list</td><td>Check for updates, then Update…</td><td>Get details, Install, then Configure</td></tr>
@@ -228,7 +229,8 @@
       <summary>A mod file needs another one that is missing or loads too late</summary>
       <p>
         Find the mod with the needed plugin. Turn it on or add it, or move it earlier if it is your own mod. You can
-        also turn off the mod that needs it. Use Choose mods… or My own mods…, then run Configure.
+        also turn off the mod that needs it, or just its plugin: in Choose mods…, click Plugins next to the mod. Use Choose
+        mods… or My own mods…, then run Configure.
       </p>
     </details>
     <details class="card">

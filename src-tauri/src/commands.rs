@@ -664,6 +664,18 @@ pub struct ModChoice {
     pub off: bool,
     /// Off, but umo can't leave it out of the download.
     pub still_downloaded: bool,
+    pub plugins: Vec<PluginChoice>,
+}
+
+/// One plugin of a list's mod.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginChoice {
+    pub file: String,
+    /// Turned off on its own.
+    pub off: bool,
+    /// The plugins it needs, if it is installed.
+    pub needs: Vec<String>,
 }
 
 /// The user's changes to the list. `None` if there are none.
@@ -676,7 +688,7 @@ fn skip_plan(inst: &Instance) -> Result<Option<skip::Plan>, String> {
     Ok(Some(skip::Plan { mods: lists::mods(&inst.record.mod_list)?, off, own }))
 }
 
-/// A list's mods, and which ones the user turned off.
+/// A list's mods and their plugins, and which ones the user turned off.
 #[tauri::command]
 pub async fn get_mods(instances: State<'_, Instances>, id: String) -> Result<Vec<ModChoice>, String> {
     let i = instances.inner().clone();
@@ -684,6 +696,16 @@ pub async fn get_mods(instances: State<'_, Instances>, id: String) -> Result<Vec
         let inst = open_instance(&i, &id)?;
         let plan =
             skip::Plan { mods: lists::mods(&inst.record.mod_list)?, off: skip::load(&inst), own: vec![] };
+        let list = inst.paths().mods.join(&inst.record.mod_list);
+        let plugin = |m: &lists::ListMod, file: &String| {
+            let at =
+                m.folders.iter().map(|f| list.join(&m.category).join(f).join(file)).find(|p| p.is_file());
+            PluginChoice {
+                file: file.clone(),
+                off: plan.off.contains(&skip::plugin_key(m, file)),
+                needs: at.map(|p| skip::masters(&p)).unwrap_or_default(),
+            }
+        };
         let choice = |m: &lists::ListMod| ModChoice {
             key: m.key(),
             name: m.name.clone(),
@@ -691,13 +713,14 @@ pub async fn get_mods(instances: State<'_, Instances>, id: String) -> Result<Vec
             page: m.page(),
             off: plan.off.contains(&m.key()),
             still_downloaded: !plan.umo_can_skip(m),
+            plugins: m.plugins.iter().map(|f| plugin(m, f)).collect(),
         };
         Ok(plan.mods.iter().map(choice).collect())
     })
     .await
 }
 
-/// Saves which mods are turned off. `confirmed`: the user agreed to change a list that is already installed.
+/// Saves which mods, and which single plugins, are turned off. `confirmed`: the user agreed to change a list that is already installed.
 #[tauri::command]
 pub async fn save_mods(
     jobs: State<'_, Jobs>,

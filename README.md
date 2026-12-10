@@ -79,6 +79,7 @@ Version 0.10.2 and newer offer a new version when the app opens. You can also ch
 The [customizing guide](docs/CUSTOMIZING.md) explains how to do this, step by step.
 
 - Turn mods off and on again.
+- Turn off single plugins of a mod, such as one patch in MOMW Patches. The app shows which plugins need a mod you turned off, and can turn them off too.
 - Add your own mods, several at once, from `.zip`, `.7z` and `.rar` files.
 - Choose where your own mods load, and remove them again.
 - Check for list updates.

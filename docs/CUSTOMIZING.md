@@ -12,6 +12,7 @@ The pictures use example mods. Red boxes show what to look at.
 - [Before you start](#before-you-start)
 - [Run Configure](#run-configure)
 - [Turn mods off](#turn-mods-off)
+- [Turn off single plugins](#turn-off-single-plugins)
 - [Turn mods back on](#turn-mods-back-on)
 - [Add your own mods](#add-your-own-mods)
 - [Choose where your mods load](#choose-where-your-mods-load)
@@ -30,6 +31,7 @@ Every change starts on **My mod lists**. Your changes reach the game only after 
 | You want to | Click | Then run |
 |---|---|---|
 | Turn mods off | **Choose mods…** | Configure |
+| Turn single plugins off or on | **Choose mods…**, then **Plugins** | Configure |
 | Turn mods back on | **Choose mods…** | Install, then Configure |
 | Add your own mods | **My own mods…** | Configure |
 | Move your own mods in the load order | **My own mods…** | Configure |
@@ -85,9 +87,20 @@ Do this after every change.
 
 **Good to know**
 
-- Other mods may need the mod you turn off. Read its page first.
+- Other mods may need the mod you turn off. Read its page first. If the app knows of a plugin that needs it, Choose mods shows it in red, with **Turn these plugins off**.
 - Turning a mod off doesn't delete its files.
 - If the list isn't installed yet, most mods that are off won't be downloaded. A few still are, because their names are too much like other mods' names. They won't load in the game.
+
+## Turn off single plugins
+
+Some mods hold many plugins, such as MOMW Patches with its patches for other mods. If you turn off a mod, its patch in such a mod still needs it, and Configure stops. Turn off just that patch instead. Some mods also offer choices as separate plugins.
+
+1. On **My mod lists**, click **Choose mods…**.
+2. Next to the mod, click **Plugins**. Or type the plugin's name in **Search**: only the matching plugins are shown.
+3. Untick the plugins you don't want. Click **Save**.
+4. Run **Configure**. The plugin's files stay installed, so turning it on again needs only Configure.
+
+When you turn off a mod, Choose mods lists any installed plugin that needs it. Click **Turn these plugins off** to turn them all off.
 
 ## Turn mods back on
 
@@ -248,7 +261,7 @@ After an update, run Configure, read its messages, and check your choices.
 - You changed the list. Run Configure.
 
 **"Needs" a plugin**
-- A plugin needs another one that isn't loaded. Turn on or add the mod that has it, or turn off the mod that needs it.
+- A plugin needs another one that isn't loaded. Turn on or add the mod that has it, or turn off the mod or [single plugin](#turn-off-single-plugins) that needs it.
 
 **"Loads after it"**
 - The needed plugin loads too late. If one of the mods is yours, change where it [loads](#choose-where-your-mods-load). If not, turn off the mod that needs it.
