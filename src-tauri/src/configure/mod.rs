@@ -25,6 +25,8 @@ use crate::process::{self, Tree};
 use crate::skip::Plan;
 
 const LOG_LINES: usize = 400;
+/// Lumenaire's, while it writes. A stopped run leaves it behind.
+const LUMENAIRE_LOCK: &str = ".luminaire.lock";
 
 pub struct Request<'a> {
     pub inst: &'a Instance,
@@ -46,6 +48,8 @@ pub fn run(jobs: &Jobs, req: &Request<'_>, changed: &mut dyn FnMut(Snapshot)) ->
     }
     let toml = req.inst.write_configurator_toml(req.platform, req.pack_dir)?;
     let kept = backup::make(req.inst)?;
+    // Lumenaire runs for seconds, so an older lock is left from a run that was stopped.
+    clear_locks(req.inst, Duration::from_secs(60));
     // Until it has worked again, it isn't configured.
     let _ = fs::remove_file(p.state.join(CONFIGURED_FILE));
 
@@ -76,6 +80,9 @@ pub fn run(jobs: &Jobs, req: &Request<'_>, changed: &mut dyn FnMut(Snapshot)) ->
     }
     if portable && fine(&first) {
         first = portable_tools(jobs, req, &toml, &temp, changed);
+    }
+    if first.as_ref().is_ok_and(|d| d.stopped) {
+        clear_locks(req.inst, Duration::ZERO);
     }
     let problem = match &first {
         Ok(d) if d.stopped => Some("Stopped.".to_string()),
@@ -214,6 +221,8 @@ fn command(req: &Request<'_>, toml: &Path, temp: &Path, extra: &[&str]) -> Comma
         cmd.env(name, temp);
     }
     cmd.arg("--cfg").arg(toml).arg("config").arg(&req.inst.record.mod_list);
+    // Without it, a failing tool's own message isn't shown.
+    cmd.arg("--verbose");
     cmd.arg("--mod-basedir").arg(&p.mods);
     cmd.arg("--morrowind-ini").arg(&p.morrowind_ini);
     cmd.arg("--morrowind-datafiles").arg(&p.data_files);
@@ -320,8 +329,67 @@ fn explain(d: &Done) -> String {
     if d.log.iter().any(|l| l.contains("elevated privileges")) {
         return "MOMW Configurator refuses to run with administrator rights. Start this app normally.".into();
     }
+    if let Some((tool, why)) = tool_error(&d.log) {
+        return match why {
+            Some(why) => format!("{tool} failed: {why} The messages are below."),
+            None => format!("{tool} failed. The messages are below."),
+        };
+    }
     let code = d.code.map_or("unknown".into(), |c| c.to_string());
     format!("MOMW Configurator or one of its tools failed (code {code}). The messages are below.")
+}
+
+const TOOL_FAILED: &str = "There was an error running ";
+
+/// The tool that failed, and what it said. The configurator's own lines
+/// start with the date; the tool's don't.
+fn tool_error(log: &[String]) -> Option<(String, Option<String>)> {
+    let at = log.iter().rposition(|l| l.contains(TOOL_FAILED))?;
+    let tool = log[at].split_once(TOOL_FAILED)?.1.trim().to_string();
+    let dated =
+        |l: &str| l.len() > 4 && l.as_bytes()[..4].iter().all(u8::is_ascii_digit) && l.as_bytes()[4] == b'/';
+    let mut own: Vec<&str> = log[..at].iter().rev().take_while(|l| !dated(l)).map(|l| l.trim()).collect();
+    own.reverse();
+    // Only the last few: the error comes at the end.
+    let own = &own[own.len().saturating_sub(5)..];
+    let prefix = format!("{}:", tool.to_lowercase());
+    // Its errors are marked with its name, if it marks them.
+    let marked = own.iter().any(|l| l.starts_with(&prefix));
+    let why: Vec<String> = own
+        .iter()
+        .filter(|l| !l.is_empty() && (!marked || l.starts_with(&prefix)))
+        .map(|l| l.strip_prefix(prefix.as_str()).unwrap_or(l).trim().to_string())
+        .collect();
+    let why = why.join(" ");
+    let why = (!why.is_empty()).then(|| if why.ends_with(['.', ')', '!']) { why } else { format!("{why}.") });
+    Some((tool, why))
+}
+
+/// Where the tools write their files for this list.
+fn tool_folders(inst: &Instance) -> Vec<PathBuf> {
+    let p = inst.paths();
+    let text = fs::read_to_string(p.config.join("openmw.cfg")).unwrap_or_default();
+    let mut out: Vec<PathBuf> = entries(&text)
+        .into_iter()
+        .filter(|(k, _)| k == "data")
+        .map(|(_, v)| p.config.join(v))
+        .filter(|d| own::is_tools_folder(d))
+        .collect();
+    let tools = p.mods.join(&inst.record.mod_list).join("Tools");
+    out.extend(own::TOOLS_FOLDERS.iter().map(|n| tools.join(n)));
+    out
+}
+
+/// Take away Lumenaire's lock if it is at least this old. Lumenaire takes
+/// only its own, empty, folder.
+fn clear_locks(inst: &Instance, older: Duration) {
+    for dir in tool_folders(inst) {
+        let lock = dir.join(LUMENAIRE_LOCK);
+        let age = fs::metadata(&lock).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+        if lock.is_dir() && age.is_some_and(|a| a >= older) {
+            let _ = fs::remove_dir(&lock);
+        }
+    }
 }
 
 fn read_lines(from: Option<impl Read + Send + 'static>, tx: mpsc::Sender<String>) {

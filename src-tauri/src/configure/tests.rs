@@ -218,3 +218,65 @@ fn real_configure() {
         println!("after leaving out: {:#?}", leave_out_missing(&inst).unwrap());
     }
 }
+
+#[test]
+fn says_what_a_tool_said() {
+    let log = |lines: &[&str]| lines.iter().map(|l| l.to_string()).collect::<Vec<_>>();
+    let locked = log(&[
+        "2026/12/10 13:56:20 Running: GoCoverify!",
+        "meshes/grass/a.nif <- /x/a.nif",
+        "2026/12/10 13:56:20 Running: Lumenaire",
+        "lumenaire: output directory is locked: /m/.luminaire.lock (if no Lumenaire process is running, remove this stale lock directory)",
+        "2026/12/10 13:56:20 There was an error running Lumenaire",
+        "2026/12/10 13:56:20 exit status 1",
+    ]);
+    let d = Done { code: Some(1), stopped: false, log: locked };
+    assert_eq!(
+        explain(&d),
+        "Lumenaire failed: output directory is locked: /m/.luminaire.lock (if no Lumenaire process is running, \
+         remove this stale lock directory) The messages are below."
+    );
+    // Without --verbose, or a tool that said nothing.
+    let quiet = log(&[
+        "2026/12/10 11:27:49 Running: Lumenaire",
+        "2026/12/10 11:27:49 There was an error running Lumenaire",
+        "2026/12/10 11:27:49 Re-run with `--verbose` for more detailed output",
+    ]);
+    let d = Done { code: Some(1), stopped: false, log: quiet };
+    assert_eq!(explain(&d), "Lumenaire failed. The messages are below.");
+    let missing = log(&[
+        "x",
+        "lumenaire: active plugin \"Gone.esp\" was not found in OpenMW data directories",
+        "2026/12/10 1 There was an error running Lumenaire",
+    ]);
+    let (tool, why) = tool_error(&missing).unwrap();
+    assert_eq!(
+        (tool.as_str(), why.unwrap().as_str()),
+        ("Lumenaire", "active plugin \"Gone.esp\" was not found in OpenMW data directories.")
+    );
+    assert!(tool_error(&log(&["2026/12/10 Fetching mod list configs"])).is_none());
+}
+
+#[test]
+fn a_stale_lumenaire_lock_is_taken_away() {
+    let t = new("");
+    let p = t.inst.paths();
+    let out = p.mods.join("starter/Tools/MOMWToolsPackCustom");
+    let lock = out.join(LUMENAIRE_LOCK);
+    fs::create_dir_all(&lock).unwrap();
+    // A new one may belong to a running Lumenaire.
+    clear_locks(&t.inst, Duration::from_secs(60));
+    assert!(lock.is_dir());
+    clear_locks(&t.inst, Duration::ZERO);
+    assert!(!lock.exists() && out.is_dir());
+    // Not one with anything in it.
+    put(lock.join("x"), "x");
+    clear_locks(&t.inst, Duration::ZERO);
+    assert!(lock.join("x").is_file());
+    // Also where the settings say the tools write.
+    let elsewhere = t.t.0.join("pb/elsewhere/MOMWToolsPack");
+    fs::create_dir_all(elsewhere.join(LUMENAIRE_LOCK)).unwrap();
+    put(p.config.join("openmw.cfg"), "data=../elsewhere/MOMWToolsPack\n");
+    clear_locks(&t.inst, Duration::ZERO);
+    assert!(!elsewhere.join(LUMENAIRE_LOCK).exists());
+}

@@ -134,6 +134,7 @@ Tested only by Claude:
 - New after 0.10.9, tested only by Claude with automated tests and pretend data: Configure no longer stops on an old merged plugin when Wraithguard's customizations are in use, and My own mods says when a mod's plugins are only in parts that aren't ticked.
 - New after 0.10.9, tested only by Claude with automated tests and pretend data: turning off single plugins of a list's mod, and turning off the plugins that need a mod that is off.
 - New after 0.10.9, tested only by Claude with automated tests and pretend data: showing a `momw-customizations.toml` that Configure applies, and what in it isn't there.
+- New after 0.10.10, tested only by Claude with automated tests and MOMW Configurator and Lumenaire runs in WSL on test data: when a tool fails, Configure names it and shows its own error, and a Lumenaire lock left by a stopped run is removed.
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files

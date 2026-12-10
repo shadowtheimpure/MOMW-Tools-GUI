@@ -29,7 +29,7 @@ pub(crate) const MADE_BY_TOOLS: [&str; 5] = [
 ];
 /// Where MOMW Configurator puts what the tools make. With a
 /// `momw-customizations.toml` (Wraithguard writes one) it uses the second.
-const TOOLS_FOLDERS: [&str; 2] = ["MOMWToolsPack", "MOMWToolsPackCustom"];
+pub(crate) const TOOLS_FOLDERS: [&str; 2] = ["MOMWToolsPack", "MOMWToolsPackCustom"];
 
 /// A folder the tools write their files into.
 pub(crate) fn is_tools_folder(dir: &Path) -> bool {
