@@ -113,6 +113,15 @@ shadowtheimpure also tested on Linux:
 - The one-button setup for a new list, with a Premium account.
 - Deleting a Standard and a Portable list and their files.
 
+## Confirmed by users
+
+A user confirmed that these changes from 0.10.10 work in the real app:
+
+- Turn off single plugins of a list's mod, and turn off the plugins that need a mod that is off.
+- See when Configure also applies a `momw-customizations.toml`, such as Wraithguard writes, and what in it isn't there.
+- Configure doesn't stop on an old merged plugin when Wraithguard's customizations are in use.
+- My own mods says when a mod's plugins are only in parts that aren't ticked.
+
 ## Updating this app
 
 shadowtheimpure tested these in the real app on Windows and Linux:
@@ -131,11 +140,8 @@ Tested only by Claude:
 
 - New in 0.10.7, tested only by Claude with automated tests and pretend data: finding the OpenMW download, the free space check before installing, and error advice with bug-report details (no error could be caused on purpose to try it).
 - New in 0.10.9, tested only by Claude with automated tests on Windows and Linux: using a Tools Pack folder you already have, where it is.
-- New after 0.10.9, tested only by Claude with automated tests and pretend data: Configure no longer stops on an old merged plugin when Wraithguard's customizations are in use, and My own mods says when a mod's plugins are only in parts that aren't ticked.
-- New after 0.10.9, tested only by Claude with automated tests and pretend data: turning off single plugins of a list's mod, and turning off the plugins that need a mod that is off.
-- New after 0.10.9, tested only by Claude with automated tests and pretend data: showing a `momw-customizations.toml` that Configure applies, and what in it isn't there.
-- New after 0.10.10, tested only by Claude with automated tests and MOMW Configurator and Lumenaire runs in WSL on test data: when a tool fails, Configure names it and shows its own error, and a Lumenaire lock left by a stopped run is removed.
-- New after 0.10.10, tested only by Claude with automated tests and runs in WSL on test data with a fake key: umo (sync and install), MOMW Configurator and GoCoverify run with `--verbose`; up to 400 lines of umo's messages are kept, the bug report holds the last 200 lines, and the account parts of download links are hidden in it. umo `install --verbose` itself was not run.
+- New in 0.10.11, tested only by Claude with automated tests and MOMW Configurator and Lumenaire runs in WSL on test data: when a tool fails, Configure names it and shows its own error, and a Lumenaire lock left by a stopped run is removed.
+- New in 0.10.11, tested only by Claude with automated tests and runs in WSL on test data with a fake key: umo (sync and install), MOMW Configurator and GoCoverify run with `--verbose`; up to 400 lines of umo's messages are kept, the bug report holds the last 200 lines, and the account parts of download links are hidden in it. umo `install --verbose` itself was not run.
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files
