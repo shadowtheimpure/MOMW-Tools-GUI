@@ -2293,7 +2293,7 @@ dependencies = [
 
 [[package]]
 name = "momw-tools-gui"
-version = "0.10.9"
+version = "0.10.10"
 dependencies = [
  "core-foundation 0.10.1",
  "flate2",
