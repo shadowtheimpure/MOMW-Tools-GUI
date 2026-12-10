@@ -24,3 +24,6 @@ Thumbs.db
 
 # Finished builds go on the GitHub releases page
 /release/
+
+# Mods sent in by users to chase a problem
+/samples/
