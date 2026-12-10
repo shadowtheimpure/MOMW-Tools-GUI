@@ -72,6 +72,7 @@ Version 0.10.2 and newer offer a new version when the app opens. You can also ch
 - Leave missing files out of the load order.
 - Prepare walking paths for characters.
 - Check the list before playing, and run a full check with OpenMW-Validator.
+- See when Configure also applies a `momw-customizations.toml`, such as Wraithguard writes, and what in it points to files or folders that aren't there.
 - Start the game from the app.
 
 ### Changing a list

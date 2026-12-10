@@ -1116,6 +1116,8 @@ pub struct ConfigureState {
     pub backups: Vec<backup::Backup>,
     /// Portable only: starts the game without this app.
     pub launcher: Option<PathBuf>,
+    /// MOMW Configurator's customization files that Configure also applies.
+    pub customizations: Vec<configure::custom::CustomFile>,
 }
 
 fn configure_state(inst: &Instance) -> ConfigureState {
@@ -1127,6 +1129,7 @@ fn configure_state(inst: &Instance) -> ConfigureState {
         config_dir,
         backups: backup::list(inst),
         launcher: launcher::write(inst).ok().flatten(),
+        customizations: configure::custom::check(inst),
     }
 }
 

@@ -262,6 +262,19 @@ export interface ConfigureState {
   hasSettings: boolean;
   backups: { id: string; madeAt: number; files: string[] }[];
   launcher: string | null;
+  /** MOMW Configurator's customization files that Configure also applies. */
+  customizations: CustomFile[];
+}
+
+/** A momw-customizations.toml, such as Wraithguard writes. */
+export interface CustomFile {
+  path: string;
+  /** It has changes for this list. */
+  applies: boolean;
+  adds: number;
+  removes: number;
+  /** What it adds that isn't there. */
+  problems: string[];
 }
 
 export interface PlaySnapshot {

@@ -26,6 +26,8 @@ fs4 = "1"
 uuid = { version = "1", features = ["v4"] }
 ureq = "3"
 sha2 = "0.10"
+# MOMW Configurator's customizations, to check them before Configure.
+toml = "1"
 tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 keyring = { version = "3", features = ["windows-native", "apple-native", "async-secret-service", "async-io", "crypto-rust"] }
 

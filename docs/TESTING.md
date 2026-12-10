@@ -133,6 +133,7 @@ Tested only by Claude:
 - New in 0.10.9, tested only by Claude with automated tests on Windows and Linux: using a Tools Pack folder you already have, where it is.
 - New after 0.10.9, tested only by Claude with automated tests and pretend data: Configure no longer stops on an old merged plugin when Wraithguard's customizations are in use, and My own mods says when a mod's plugins are only in parts that aren't ticked.
 - New after 0.10.9, tested only by Claude with automated tests and pretend data: turning off single plugins of a list's mod, and turning off the plugins that need a mod that is off.
+- New after 0.10.9, tested only by Claude with automated tests and pretend data: showing a `momw-customizations.toml` that Configure applies, and what in it isn't there.
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files

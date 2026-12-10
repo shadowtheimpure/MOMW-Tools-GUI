@@ -260,6 +260,11 @@ After an update, run Configure, read its messages, and check your choices.
 **Play says to run Configure first**
 - You changed the list. Run Configure.
 
+**A mod keeps coming back, or a removed mod is still needed**
+- Wraithguard's export writes a `momw-customizations.toml`, and MOMW Configurator applies it on every Configure. Mods it adds or removes come back, even after you change them in this app.
+- The Configure screen shows the file under **Customizations**, with anything it adds that isn't there. Edit the file, or change the order in Wraithguard and export again. Then run Configure.
+- Mods you add with **My own mods** are already placed by the app, so they don't need to be in that file.
+
 **"Needs" a plugin**
 - A plugin needs another one that isn't loaded. Turn on or add the mod that has it, or turn off the mod or [single plugin](#turn-off-single-plugins) that needs it.
 

@@ -2,6 +2,7 @@
 //! the result (docs/PLAN.md §4.3).
 
 pub mod backup;
+pub mod custom;
 
 #[cfg(test)]
 mod tests;
@@ -60,6 +61,9 @@ pub fn run(jobs: &Jobs, req: &Request<'_>, changed: &mut dyn FnMut(Snapshot)) ->
         (false, false) => &[],
     };
     let mut first = follow(jobs, command(req, &toml, &temp, args), changed);
+    if let Ok(d) = &first {
+        custom::note_log(req.inst, &d.log);
+    }
     let fine = |d: &Result<Done, String>| d.as_ref().is_ok_and(|d| !d.stopped && d.code == Some(0));
     if let (Some(plan), true) = (req.skip, fine(&first) && stamp().is_some() && stamp() != before) {
         let rest: &[&str] = if portable {

@@ -226,6 +226,15 @@
       <p>Run Install again, then Configure. If files are still missing, use Leave out missing files on the Configure screen.</p>
     </details>
     <details class="card">
+      <summary>A mod keeps coming back, or a removed mod is still needed</summary>
+      <p>
+        Wraithguard's export writes a <span class="mono">momw-customizations.toml</span>, and Configure applies it every
+        time. Mods it adds or removes come back, even after you change them in this app. Configure shows the file under
+        Customizations, with anything in it that isn't there. Edit the file, or change the order in Wraithguard and export
+        again, then run Configure. Mods you add with My own mods don't need to be in it.
+      </p>
+    </details>
+    <details class="card">
       <summary>A mod file needs another one that is missing or loads too late</summary>
       <p>
         Find the mod with the needed plugin. Turn it on or add it, or move it earlier if it is your own mod. You can

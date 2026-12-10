@@ -212,6 +212,34 @@
       </details>
     {/if}
 
+    <!-- Wraithguard's export writes these. What they add comes back on every Configure. -->
+    {#each (info?.customizations ?? []).filter((c) => c.applies || c.problems.length) as c (c.path)}
+      {#if !running}
+        <div class="card">
+          <h2>Customizations</h2>
+          <p>
+            Configure also applies <span class="mono path">{c.path}</span>. Wraithguard writes this file when you export a
+            load order. {c.adds ? `It adds or replaces ${c.adds} ${c.adds === 1 ? "line" : "lines"}` : "It adds nothing"}
+            and removes {c.removes}.
+          </p>
+          <p class="muted small">
+            Mods it adds or removes come back on every Configure, even after you change them in this app. Mods you add
+            with My own mods are already placed by the app, so they don't need to be in this file.
+          </p>
+          {#if c.problems.length}
+            <div class="msg warn">
+              Some of what it adds isn't there, so Configure or the game may fail. Edit the file, or change the load
+              order in Wraithguard and export again. Then run Configure.
+            </div>
+            {#each c.problems as p}<div class="item">{p}</div>{/each}
+          {/if}
+          <div class="row">
+            <button onclick={() => revealItemInDir(c.path).catch((e) => (error = errorText(e)))}>Show file</button>
+          </div>
+        </div>
+      {/if}
+    {/each}
+
     {#if report && !running}
       <div class="card">
         <h2>Check</h2>
