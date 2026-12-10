@@ -246,7 +246,11 @@ pub fn needs(inst: &Instance, tools: bool) -> Vec<String> {
         before.insert(name.to_lowercase());
         // The last folder wins.
         let Some(file) = dirs.iter().rev().map(|d| d.join(name)).find(|f| f.is_file()) else { continue };
-        if !tools && file.parent().is_some_and(|d| d.ends_with("MOMWToolsPack")) {
+        // Before Delta Plugin runs, its file is still the one made from the
+        // earlier mods. It is made again from these.
+        if !tools
+            && (crate::own::made_by_tools(name) || file.parent().is_some_and(crate::own::is_tools_folder))
+        {
             continue;
         }
         for m in masters(&file) {
@@ -354,6 +358,40 @@ mod tests {
         out.extend([0; 8]);
         out.extend(body);
         out
+    }
+
+    /// Before Delta Plugin runs again, its old file still needs the mods it was
+    /// made from. With Wraithguard's customizations it is in another folder.
+    #[test]
+    fn the_tools_old_files_dont_stop_configure() {
+        let t = std::env::temp_dir().join(format!("momw-skip-{}", new_id()));
+        let store = InstanceStore::load(t.join("app")).unwrap();
+        let i = store.create_portable(&t.join("pb"), "T", "starter").unwrap();
+        let put = |f: &str, b: &[u8]| {
+            let p = t.join("pb").join(f);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, b).unwrap();
+        };
+        put("mods/a/Morrowind.esm", &esp(&[]));
+        put("mods/a/A.esp", &esp(&["Morrowind.esm"]));
+        for folder in ["MOMWToolsPack", "MOMWToolsPackCustom"] {
+            put(&format!("Tools/{folder}/delta-merged.omwaddon"), &esp(&["Morrowind.esm", "Removed.esp"]));
+        }
+        put("mods/a/mine.omwaddon", &esp(&["Removed.esp"]));
+        save(&i, &["Land/Big".to_string()].into()).unwrap();
+        for folder in ["MOMWToolsPack", "MOMWToolsPackCustom"] {
+            let cfg = format!(
+                "data=../mods/a\ndata=../Tools/{folder}\ncontent=Morrowind.esm\ncontent=A.esp\ncontent=delta-merged.omwaddon\n"
+            );
+            put("config/openmw.cfg", cfg.as_bytes());
+            assert!(needs(&i, false).is_empty(), "{folder}");
+            // After Configure it is new, and a problem if it still needs one.
+            assert_eq!(needs(&i, true), ["delta-merged.omwaddon needs Removed.esp"], "{folder}");
+        }
+        // Only the tools' files are left out.
+        put("config/openmw.cfg", b"data=../mods/a\ncontent=Morrowind.esm\ncontent=mine.omwaddon\n");
+        assert_eq!(needs(&i, false), ["mine.omwaddon needs Removed.esp"]);
+        let _ = fs::remove_dir_all(&t);
     }
 
     #[test]

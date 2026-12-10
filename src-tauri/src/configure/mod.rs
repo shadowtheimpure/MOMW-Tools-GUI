@@ -259,7 +259,7 @@ fn portable_tools(
     let text = fs::read_to_string(&cfg).map_err(|e| format!("Couldn't read {}: {e}.", cfg.display()))?;
     // Where this list keeps the tools' results, if it does.
     let out = entries(&text).into_iter().filter(|(k, _)| k == "data").map(|(_, v)| p.config.join(v));
-    let out = out.into_iter().find(|d| d.ends_with("MOMWToolsPack"));
+    let out = out.into_iter().find(|d| crate::own::is_tools_folder(d));
     if let Some(out) = out {
         let settings = p.state.join("groundcoverify.toml");
         // Kept if it is there: the user may have changed it.

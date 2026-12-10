@@ -20,14 +20,26 @@ use crate::skip::{mark_pending, masters};
 
 const FILE: &str = "own.json";
 /// Made by the tools from everything else, so they stay last.
-const MADE_BY_TOOLS: [&str; 5] = [
+pub(crate) const MADE_BY_TOOLS: [&str; 5] = [
     "delta-merged.omwaddon",
     "groundcover.omwaddon",
     "deleted_groundcover.omwaddon",
     "lumenaire.omwaddon",
     "s3lightfixes.omwaddon",
 ];
-const TOOLS_FOLDER: &str = "MOMWToolsPack";
+/// Where MOMW Configurator puts what the tools make. With a
+/// `momw-customizations.toml` (Wraithguard writes one) it uses the second.
+const TOOLS_FOLDERS: [&str; 2] = ["MOMWToolsPack", "MOMWToolsPackCustom"];
+
+/// A folder the tools write their files into.
+pub(crate) fn is_tools_folder(dir: &Path) -> bool {
+    TOOLS_FOLDERS.iter().any(|t| dir.ends_with(t))
+}
+
+/// A file the tools make again on every Configure.
+pub(crate) fn made_by_tools(name: &str) -> bool {
+    MADE_BY_TOOLS.iter().any(|t| t.eq_ignore_ascii_case(name))
+}
 /// Subfolders that show a folder holds game files.
 const GAME_FOLDERS: [&str; 18] = [
     "animations",
@@ -537,10 +549,7 @@ pub fn apply(
                 .any(|f| full.is_inside(&category.join(f)) && category.join(f).is_inside(&full))
     };
     let names = |m: &ListMod, v: &str| m.plugins.iter().any(|p| p.eq_ignore_ascii_case(v));
-    let by_tools = |v: &str| {
-        MADE_BY_TOOLS.iter().any(|t| t.eq_ignore_ascii_case(v))
-            || Path::new(&v.replace('\\', "/")).ends_with(TOOLS_FOLDER)
-    };
+    let by_tools = |v: &str| made_by_tools(v) || is_tools_folder(Path::new(&v.replace('\\', "/")));
     let find = |m: &ListMod, key: &str, v: &str| if key == "data" { here(m, v) } else { names(m, v) };
     let end = |key: &str| {
         lines
@@ -728,43 +737,53 @@ mod tests {
 
     #[test]
     fn loads_where_the_user_wants() {
-        let t = std::env::temp_dir();
-        let l = t.join("mods/starter");
-        let p = |d: &str| format!("data={}", l.join("C").join(d).display());
-        let text = format!(
-            "data=x\n{}\n{}\ndata={}\ncontent=M.esm\ncontent=One.esp\ncontent=Three.esp\ncontent=delta-merged.omwaddon\ngroundcover=groundcover.omwaddon",
-            p("One"),
-            p("Two"),
-            l.join("Tools/MOMWToolsPack").display()
-        );
-        let mods = [lm("One", &["one.esp"]), lm("Two", &[]), lm("Three", &["Three.esp"])];
-        let mut off = own("off", At::End, "", &[("off.esp", Use::On)]);
-        off.on = false;
-        let mine = [
-            own("e1", At::End, "", &[("e1.esp", Use::On), ("no.esp", Use::Off), ("THREE.esp", Use::On)]),
-            off,
-            own("e2", At::After, "gone", &[("e2.esp", Use::On), ("g.esp", Use::Grass), ("x.bsa", Use::On)]),
-            own("a1", At::After, "C/Two", &[("a1.esp", Use::On)]),
-            own("a2", At::After, "C/Two", &[("a2.esp", Use::On)]),
-            own("b", At::Before, "C/One", &[("b.esp", Use::On)]),
-        ];
-        let new = apply(&mine, &mods, &text, &t, &l, &t.join("own")).unwrap();
-        let got: Vec<String> = entries(&new)
-            .into_iter()
-            .map(|(k, v)| {
-                let v = v.replace('\\', "/");
-                let short = v.strip_suffix("/d").unwrap_or(&v);
-                format!("{k}={}", short.rsplit('/').next().unwrap())
-            })
-            .collect();
-        assert_eq!(
-            got.join(" "),
-            "data=x data=b data=One data=Two data=a1 data=a2 data=e1 data=e2 data=MOMWToolsPack \
-             content=M.esm content=b.esp content=One.esp content=a1.esp content=a2.esp content=Three.esp \
-             content=e1.esp content=e2.esp content=delta-merged.omwaddon groundcover=g.esp \
-             groundcover=groundcover.omwaddon fallback-archive=x.bsa"
-        );
-        assert_eq!(apply(&[], &mods, &text, &t, &l, &t).unwrap(), text);
+        // With customizations, the tools write to another folder.
+        for folder in ["MOMWToolsPack", "MOMWToolsPackCustom"] {
+            let t = std::env::temp_dir();
+            let l = t.join("mods/starter");
+            let p = |d: &str| format!("data={}", l.join("C").join(d).display());
+            let text = format!(
+                "data=x\n{}\n{}\ndata={}\ncontent=M.esm\ncontent=One.esp\ncontent=Three.esp\ncontent=delta-merged.omwaddon\ngroundcover=groundcover.omwaddon",
+                p("One"),
+                p("Two"),
+                l.join("Tools").join(folder).display()
+            );
+            let mods = [lm("One", &["one.esp"]), lm("Two", &[]), lm("Three", &["Three.esp"])];
+            let mut off = own("off", At::End, "", &[("off.esp", Use::On)]);
+            off.on = false;
+            let mine = [
+                own("e1", At::End, "", &[("e1.esp", Use::On), ("no.esp", Use::Off), ("THREE.esp", Use::On)]),
+                off,
+                own(
+                    "e2",
+                    At::After,
+                    "gone",
+                    &[("e2.esp", Use::On), ("g.esp", Use::Grass), ("x.bsa", Use::On)],
+                ),
+                own("a1", At::After, "C/Two", &[("a1.esp", Use::On)]),
+                own("a2", At::After, "C/Two", &[("a2.esp", Use::On)]),
+                own("b", At::Before, "C/One", &[("b.esp", Use::On)]),
+            ];
+            let new = apply(&mine, &mods, &text, &t, &l, &t.join("own")).unwrap();
+            let got: Vec<String> = entries(&new)
+                .into_iter()
+                .map(|(k, v)| {
+                    let v = v.replace('\\', "/");
+                    let short = v.strip_suffix("/d").unwrap_or(&v);
+                    format!("{k}={}", short.rsplit('/').next().unwrap())
+                })
+                .collect();
+            assert_eq!(
+                got.join(" "),
+                format!(
+                    "data=x data=b data=One data=Two data=a1 data=a2 data=e1 data=e2 data={folder} \
+                 content=M.esm content=b.esp content=One.esp content=a1.esp content=a2.esp content=Three.esp \
+                 content=e1.esp content=e2.esp content=delta-merged.omwaddon groundcover=g.esp \
+                 groundcover=groundcover.omwaddon fallback-archive=x.bsa"
+                )
+            );
+            assert_eq!(apply(&[], &mods, &text, &t, &l, &t).unwrap(), text);
+        }
     }
 
     #[test]
