@@ -29,6 +29,15 @@
   const isScript = (f: string) => /\.omwscripts$/i.test(f);
   let next = $derived(list?.next === "install" ? "Next: run Install, then Configure." : "Next: run Configure.");
 
+  // Folders with plugins in them, when none of the ticked folders has one. Mods
+  // often keep their plugins only in choices such as "01 …", and the app ticks
+  // just the main folder.
+  function choices(m: OwnMod): string[] {
+    const used = m.folders.some((f) => f.on && f.plugins.some((p) => p.use !== "off"));
+    if (used) return [];
+    return m.folders.filter((f) => !f.on && f.plugins.length > 0).map((f) => f.path || "Main files");
+  }
+
   async function refresh() {
     list = (await api.listInstances()).find((i) => i.id === id) ?? null;
     mods = await api.getOwn(id);
@@ -220,6 +229,14 @@
 
           {#if m.folders.length > 1}
             <p class="muted small">This mod has several parts. Tick the ones you want. Its readme may say which.</p>
+          {/if}
+          {@const unticked = choices(m)}
+          {#if unticked.length > 0}
+            <div class="msg warn">
+              None of the parts you ticked has a plugin, so this mod's plugins won't load. {unticked.length > 1
+                ? "Tick one of these parts. They are usually choices, so its readme says which one to use: "
+                : "Tick this part to use it: "}{unticked.join(", ")}.
+            </div>
           {/if}
           {#each m.folders as f (f.path)}
             <div class="part">
