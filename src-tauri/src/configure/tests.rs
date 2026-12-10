@@ -280,3 +280,32 @@ fn a_stale_lumenaire_lock_is_taken_away() {
     clear_locks(&t.inst, Duration::ZERO);
     assert!(!elsewhere.join(LUMENAIRE_LOCK).exists());
 }
+
+#[test]
+fn turned_off_flames_are_skipped() {
+    let t = new("");
+    let pack = t.t.0.join("pack");
+    let flames = crate::lists::ListMod {
+        category: "Lighting".into(),
+        dir: "EnlightenedFlames".into(),
+        name: ENLIGHTENED_FLAMES.into(),
+        slug: "enlightened-flames".into(),
+        folders: vec![],
+        plugins: vec![],
+    };
+    let args = |off: &[String]| {
+        let plan = Plan { mods: vec![flames.clone()], off: off.iter().cloned().collect(), own: vec![] };
+        let req = Request {
+            inst: &t.inst,
+            platform: &t.platform,
+            pack_dir: &pack,
+            navmesh: false,
+            skip: Some(&plan),
+        };
+        let cmd = command(&req, Path::new("c.toml"), Path::new("tmp"), &[]);
+        cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>()
+    };
+    assert!(args(&[flames.key()]).contains(&"--skip-enlightened-flames".to_string()));
+    assert!(!args(&["Other/Mod".into()]).iter().any(|a| a.contains("enlightened")));
+    assert!(args(&[]).contains(&"--verbose".to_string()));
+}

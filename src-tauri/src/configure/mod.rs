@@ -27,6 +27,9 @@ use crate::skip::Plan;
 const LOG_LINES: usize = 400;
 /// Lumenaire's, while it writes. A stopped run leaves it behind.
 const LUMENAIRE_LOCK: &str = ".luminaire.lock";
+/// The configurator has Lumenaire convert candle flames when the list has a
+/// mod of exactly this name, whether or not it is turned off.
+const ENLIGHTENED_FLAMES: &str = "Enlightened Flames";
 
 pub struct Request<'a> {
     pub inst: &'a Instance,
@@ -246,6 +249,10 @@ fn command(req: &Request<'_>, toml: &Path, temp: &Path, extra: &[&str]) -> Comma
         if custom.is_file() {
             cmd.arg("--customization-files").arg(custom);
         }
+    }
+    if req.skip.is_some_and(|p| p.turned_off(ENLIGHTENED_FLAMES)) {
+        // Without its textures, Lumenaire would stop.
+        cmd.arg("--skip-enlightened-flames");
     }
     if req.inst.record.beta {
         cmd.arg("--beta");

@@ -89,6 +89,7 @@ Do this after every change.
 
 - Other mods may need the mod you turn off. Read its page first. If the app knows of a plugin that needs it, Choose mods shows it in red, with **Turn these plugins off**.
 - Turning a mod off doesn't delete its files.
+- If you turn off **Enlightened Flames**, Configure tells MOMW Configurator to leave the candle flames as they are. Otherwise Lumenaire would stop, looking for that mod's textures.
 - If the list isn't installed yet, most mods that are off won't be downloaded. A few still are, because their names are too much like other mods' names. They won't load in the game.
 
 ## Turn off single plugins

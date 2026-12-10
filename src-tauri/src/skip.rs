@@ -106,6 +106,11 @@ impl Plan {
         self.off.contains(&m.key())
     }
 
+    /// The list has a mod of this name, and the user turned it off.
+    pub fn turned_off(&self, name: &str) -> bool {
+        self.mods.iter().any(|m| m.name == name && self.is_off(m))
+    }
+
     /// Plugins turned off on their own, in mods that are on.
     fn plugins_off(&self) -> HashSet<String> {
         self.mods
