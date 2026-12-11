@@ -17,12 +17,15 @@
   type ModRow,
     type NexusStatus,
   } from "../api";
+  import { progress } from "../progress.svelte";
 
   let { next, startWith = "" }: { next: (id: string) => void; startWith?: string } = $props();
 
   let instances = $state<ListedInstance[]>([]);
   let chosen = $state("");
-  let nexus = $state<NexusStatus | null>(null);
+  // The last known account shows at once; asking Nexus again can take a while.
+  let nexus = $state<NexusStatus | null>(progress.nexus);
+  let ready = $derived(!!nexus?.signedIn);
   let snap = $state<InstallSnapshot | null>(null);
   let error = $state("");
   let showAll = $state(false);
@@ -30,6 +33,8 @@
 
   // What is on disk, when nothing is running.
   let idle = $state<{ id: string; found: Downloads | null } | null>(null);
+  // Lists with a download started; only those get the Count button.
+  let begun = $state<Record<string, boolean>>({});
   let looking = $state(false);
   let filter = $state<"all" | "done" | "downloading" | "left">("all");
 
@@ -62,7 +67,6 @@
       idle = { id, found };
       // Newer than what the last run ended with.
       if (snap && !snap.running) snap.downloads = null;
-      if (!found) error = "There is nothing to count yet. Get the details first.";
     } catch (e) {
       error = errorText(e);
     } finally {
@@ -70,6 +74,16 @@
     }
   }
   let current = $derived(instances.find((i) => i.id === chosen) ?? null);
+  const started = (d: Downloads | null) => !!d && (d.doneBytes > 0 || d.rows.some((r) => r.state !== "waiting"));
+  // Looks quietly whether a download has started, for each list and after each run.
+  $effect(() => {
+    const id = chosen;
+    if (!id || running) return;
+    api.getDownloads(id).then(
+      (d) => (begun[id] = started(d)),
+      () => (begun[id] = false),
+    );
+  });
   let failed = $derived((mine?.mods ?? []).filter((m) => m.error));
   let busyRows = $derived(
     (mine?.mods ?? []).filter((m) => ["downloading", "extracting", "settingUp"].includes(m.stage) && !m.error),
@@ -102,6 +116,14 @@
   onMount(() => {
     let stop: (() => void) | undefined;
     let gone = false;
+    // Not awaited: the steps don't wait for Nexus to answer.
+    api.nexusStatus().then(
+      (n) => {
+        nexus = n;
+        progress.nexus = n;
+      },
+      (e) => (error = errorText(e)),
+    );
     (async () => {
       const unlisten = await api.onInstallRun((s) => {
         const ended = snap?.running && !s.running;
@@ -122,7 +144,6 @@
           : has(snap?.instance)
           ? snap!.instance
           : (instances[instances.length - 1]?.id ?? "");
-        nexus = await api.nexusStatus();
       } catch (e) {
         error = errorText(e);
       }
@@ -153,6 +174,8 @@
   {#if error}<ErrorBox text={error} />{/if}
   {#if nexus && !nexus.signedIn}
     <div class="msg warn">Sign in on the “Nexus account” screen first.</div>
+  {:else if !nexus}
+    <p class="muted">Checking your Nexus account…</p>
   {/if}
 
   <div class="card">
@@ -172,7 +195,7 @@
     {/if}
   </div>
 
-  {#if current && !current.problem && nexus?.signedIn}
+  {#if current && !current.problem}
     {#if !running}
       {#if hasUpdate(current)}
         <div class="msg warn">
@@ -180,7 +203,7 @@
           first, then install, then run Configure.
         </div>
       {/if}
-      {#if !current.installedVersion && current.next === "install"}
+      {#if ready && !current.installedVersion && current.next === "install"}
         {#key current.id}<OneButton list={current} />{/key}
         <p class="muted">Or do it step by step:</p>
       {/if}
@@ -195,12 +218,12 @@
             </tbody>
           </table>
         {/if}
-        <button class:primary={!mine?.sizes} onclick={() => start("details")}>Get details</button>
+        <button class:primary={!mine?.sizes} disabled={!ready} onclick={() => start("details")}>Get details</button>
       </div>
 
       <div class="card">
         <h2>2. Install</h2>
-        {#if nexus.account && !nexus.account.premium}
+        {#if nexus?.account && !nexus.account.premium}
           <p>
             You have a Free Nexus account. Pages will open in your browser one at a time. On each, click
             <strong>Slow download</strong>.
@@ -230,7 +253,7 @@
         {/if}
         <button
           class:primary={!!mine?.sizes}
-          disabled={!!current.installedVersion && !agreed}
+          disabled={!ready || (!!current.installedVersion && !agreed)}
           onclick={() => start("install")}
         >
           {failed.length ? "Install again (retries failed mods)" : "Install or continue"}
@@ -362,7 +385,7 @@
         {/each}
       </div>
     </div>
-  {:else if current && !current.problem && !running}
+  {:else if current && !current.problem && !running && begun[chosen]}
     <div>
       <button disabled={looking} onclick={look}>{looking ? "Counting…" : "Count finished downloads"}</button>
     </div>
