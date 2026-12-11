@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "MOMW Tools GUI",
-  "version": "0.10.12",
+  "version": "0.11.0",
   "identifier": "com.momwtoolsgui.app",
   "build": {
     "beforeDevCommand": "npm run dev",
