@@ -150,8 +150,11 @@
   function grab(e: PointerEvent, m: OwnMod) {
     if (e.button !== 0) return;
     dragging = m.id;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const handle = e.currentTarget as HTMLElement;
+    handle.setPointerCapture(e.pointerId);
+    // preventDefault stops the click from focusing it, so the arrow keys would scroll the page.
     e.preventDefault();
+    handle.focus({ preventScroll: true });
   }
   function drag(e: PointerEvent) {
     if (!dragging) return;

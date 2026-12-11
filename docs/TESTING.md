@@ -122,6 +122,8 @@ A user confirmed that these changes from 0.10.10 work in the real app:
 - Configure doesn't stop on an old merged plugin when Wraithguard's customizations are in use.
 - My own mods says when a mod's plugins are only in parts that aren't ticked.
 
+A user confirmed that dragging your own mods into order, new in 0.10.12, works in the real app.
+
 ## Updating this app
 
 shadowtheimpure tested these in the real app on Windows and Linux:
@@ -142,8 +144,8 @@ Tested only by Claude:
 - New in 0.10.9, tested only by Claude with automated tests on Windows and Linux: using a Tools Pack folder you already have, where it is.
 - New in 0.10.11, tested only by Claude with automated tests and MOMW Configurator and Lumenaire runs in WSL on test data: when a tool fails, Configure names it and shows its own error, and a Lumenaire lock left by a stopped run is removed.
 - New in 0.10.11, tested only by Claude with automated tests and runs in WSL on test data with a fake key: umo (sync and install), MOMW Configurator and GoCoverify run with `--verbose`; up to 400 lines of umo's messages are kept, the bug report holds the last 200 lines, and the account parts of download links are hidden in it. umo `install --verbose` itself was not run.
-- New after 0.10.11, tested only by Claude in the Linux test copy with pretend mods: in My own mods, dragging a mod by its handle, Top and Bottom, and folding each mod to one line. Finding a list mod by name was not tried on screen, because the test copy has no list mods.
-- New after 0.10.11, tested only by Claude with automated tests and MOMW Configurator runs in WSL on test data: with Enlightened Flames turned off, Configure passes `--skip-enlightened-flames`, so Lumenaire doesn't stop on the missing flame textures.
+- New in 0.10.12, tested only by Claude in the Linux test copy with pretend mods: in My own mods, Top and Bottom, folding each mod to one line, and (fixed after 0.10.12) moving a mod with the arrow keys, Home and End. Finding a list mod by name was not tried on screen, because the test copy has no list mods.
+- New in 0.10.12, tested only by Claude with automated tests and MOMW Configurator runs in WSL on test data: with Enlightened Flames turned off, Configure passes `--skip-enlightened-flames`, so Lumenaire doesn't stop on the missing flame textures.
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files
