@@ -124,6 +124,17 @@ A user confirmed that these changes from 0.10.10 work in the real app:
 
 A user confirmed that dragging your own mods into order, new in 0.10.12, works in the real app.
 
+A user confirmed that all features up to 0.11.2 work in the real app, including these, which before had been tested only by Claude:
+
+- Finding the OpenMW download, the free space check before installing, and error advice with bug-report details (0.10.7).
+- Using a Tools Pack folder you already have, where it is (0.10.9).
+- When a tool fails, Configure names it and shows its own error, and a Lumenaire lock left by a stopped run is removed (0.10.11).
+- umo, MOMW Configurator and GoCoverify run with `--verbose`; umo's messages are kept for the bug report, with the account parts of download links hidden (0.10.11).
+- In My own mods: Top and Bottom, folding each mod to one line, moving a mod with the arrow keys, Home and End, and finding a list mod by name (0.10.12).
+- With Enlightened Flames turned off, Configure passes `--skip-enlightened-flames` (0.10.12).
+- Shared downloads (experimental, 0.11.1): sharing existing downloads, taking files from the shared folder during Install, and deleting unused ones.
+- The Install screen shows its steps at once, and "Count finished downloads" only once a list has started downloading (0.11.2).
+
 ## Updating this app
 
 shadowtheimpure tested these in the real app on Windows and Linux:
@@ -140,13 +151,6 @@ Tested only by Claude:
 
 ## Not tested yet
 
-- New in 0.10.7, tested only by Claude with automated tests and pretend data: finding the OpenMW download, the free space check before installing, and error advice with bug-report details (no error could be caused on purpose to try it).
-- New in 0.10.9, tested only by Claude with automated tests on Windows and Linux: using a Tools Pack folder you already have, where it is.
-- New in 0.10.11, tested only by Claude with automated tests and MOMW Configurator and Lumenaire runs in WSL on test data: when a tool fails, Configure names it and shows its own error, and a Lumenaire lock left by a stopped run is removed.
-- New in 0.10.11, tested only by Claude with automated tests and runs in WSL on test data with a fake key: umo (sync and install), MOMW Configurator and GoCoverify run with `--verbose`; up to 400 lines of umo's messages are kept, the bug report holds the last 200 lines, and the account parts of download links are hidden in it. umo `install --verbose` itself was not run.
-- New in 0.10.12, tested only by Claude in the Linux test copy with pretend mods: in My own mods, Top and Bottom, folding each mod to one line, and (fixed after 0.10.12) moving a mod with the arrow keys, Home and End. Finding a list mod by name was not tried on screen, because the test copy has no list mods.
-- New in 0.10.12, tested only by Claude with automated tests and MOMW Configurator runs in WSL on test data: with Enlightened Flames turned off, Configure passes `--skip-enlightened-flames`, so Lumenaire doesn't stop on the missing flame textures.
-- New after 0.11.0, tested only by Claude with automated tests on Windows and Linux (also with a list on another drive): shared downloads. Each download is kept once in a shared folder, and lists get hard links to it before Install. That umo accepts such a file without downloading it again, or opening a Nexus page, was read in umo 0.11.4's source code, not tried with a real install. In the Linux test copy with two pretend lists, Share existing downloads now added both files, replaced the second list's copy with a link, and Storage showed it as shared. Taking files from the shared folder during Install, and deleting unused ones, were not tried on screen.
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files
