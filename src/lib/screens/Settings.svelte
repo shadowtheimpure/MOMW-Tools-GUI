@@ -140,7 +140,10 @@
     </div>
 
     <div class="card">
-      <h2>Shared downloads</h2>
+      <h2>Shared downloads <span class="badge warn">Experimental</span></h2>
+      <div class="msg warn">
+        This is new and still being tested. If something goes wrong, turn it off: your lists keep their downloads.
+      </div>
       <p class="muted">
         Mod lists often use the same mods. With this on, each download is kept once in a shared folder, and every list
         that needs it gets a link to it, which takes no extra space. A list then gets those mods without downloading

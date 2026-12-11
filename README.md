@@ -91,11 +91,44 @@ The [customizing guide](docs/CUSTOMIZING.md) explains how to do this, step by st
 - Remove a list from the app without deleting its files.
 - Delete a list and its files for good, after two confirmations. Your own Morrowind and OpenMW, and a Standard list's settings and saves, are never deleted.
 - Delete downloaded files to free space.
-- Share downloads between mod lists: a mod that several lists use is downloaded and stored once.
+- Share downloads between mod lists (experimental): a mod that several lists use is downloaded and stored once. See [Shared downloads](#shared-downloads-experimental).
 - Choose a default folder for new lists, and check for updates when the app opens.
 - Be told about new versions of this app, and update it from inside the app.
 - Read the built-in help without the internet.
 - Errors say what to do, and can be copied for a bug report with personal details taken out.
+
+## Shared downloads (experimental)
+
+> **This feature is experimental.** It is new and has only been tested with test data, not yet with a real install. If something goes wrong, turn it off: your lists keep their downloads.
+
+Mod lists often use the same mods. Normally each list downloads and keeps its own copy. With shared downloads on, each download is kept once in a shared folder, and every list that needs it gets a link to it. A link takes no extra space. A list then gets those mods without downloading them again, and with a Free Nexus account without a Nexus page for each one.
+
+### Turn it on
+
+1. Open **Settings** and find **Shared downloads**.
+2. Click **Turn on and choose folder…** and choose an empty folder. Put it on the same drive as your mod lists: links only work within one drive. A list on another drive gets a copy instead, which saves the download but not the space.
+3. If you want Portable lists to share too, tick **Portable mod lists share too**. A Portable folder still holds whole files, so it can be moved or copied as before.
+
+**Space taken by copies of the same download** shows how much your lists could save.
+
+![Shared downloads on Settings, turned off, with Turn on and choose folder marked](docs/images/shared-off.png)
+
+### Share the downloads you already have
+
+Click **Share existing downloads now**. The app adds your lists' downloads to the shared folder, and replaces separate copies of the same file with links. This can take a while with large lists. It says how much space was freed.
+
+![Shared downloads after sharing: the message with the space freed, and Share existing downloads now marked](docs/images/shared-on.png)
+
+### After that
+
+- **Install** first takes what the list needs from the shared folder, then downloads the rest. Its new downloads are added to the shared folder. The message at the end says how many came from the shared folder.
+- **Storage…** on My mod lists shows a list's shared downloads. Deleting them there only removes them from that list, so it frees no space.
+- To free space, click **Delete unused downloads…** on Settings. It deletes the shared downloads that no list uses any more.
+- **Turn off** stops sharing. The folder stays, and each list keeps whole copies of its downloads.
+
+![Storage for a mod list, with Shared downloads marked](docs/images/shared-storage.png)
+
+Only downloads are shared. Each list keeps its own installed mods, because the tools change some mod files during the install.
 
 ## Linux notes
 
