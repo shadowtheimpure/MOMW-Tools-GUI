@@ -30,6 +30,7 @@
     try {
       const d = await api.deleteDownloads(list.id, asking === "old");
       done = `${formatBytes(d.bytes)} freed.`;
+      if (d.shared) done += ` ${formatBytes(d.shared)} of shared downloads are still kept in the shared folder.`;
       if (d.failed) error = `${d.failed} files couldn't be deleted. Another program may be using them.`;
     } catch (e) {
       error = errorText(e);
@@ -50,6 +51,9 @@
         <tr><td>Downloads</td><td>{formatBytes(info.downloadsBytes)}</td></tr>
         {#if info.oldBytes !== null}
           <tr><td>Old downloads</td><td>{formatBytes(info.oldBytes)}</td></tr>
+        {/if}
+        {#if info.sharedBytes}
+          <tr><td>Shared downloads</td><td>{formatBytes(info.sharedBytes)}</td></tr>
         {/if}
       </tbody>
     </table>
@@ -72,6 +76,12 @@
         download the deleted files again. Some older files may no longer be available.
       </p>
       <p>Your installed mods, saves and settings are not deleted.</p>
+      {#if info?.sharedBytes}
+        <p>
+          Shared downloads are only removed from this list. They stay in the shared folder, so deleting them frees no
+          space. Remove unused ones on Settings.
+        </p>
+      {/if}
       <div class="row">
         <button class="danger" disabled={working || busy} onclick={remove}>
           {working ? "Deleting…" : "Delete for good"}

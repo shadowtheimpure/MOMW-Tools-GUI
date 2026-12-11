@@ -169,6 +169,11 @@
         Storage… deletes downloaded files. Later changes may have to download them again. Remove… only takes a list out
         of the app. It deletes no files.
       </p>
+      <p>
+        Shared downloads, on Settings, keep each download once for all your lists. Lists get links to them, which take
+        no extra space, and don't download them again. Put the shared folder on the same drive as your lists. Deleting a
+        list's downloads then frees nothing: delete unused ones on Settings instead.
+      </p>
     </div>
   {:else if topic === "saves"}
     <div class="card">

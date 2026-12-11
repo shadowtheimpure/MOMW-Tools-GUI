@@ -2,6 +2,7 @@
 //! See docs/PLAN.md for the architecture.
 
 mod appupdate;
+mod archives;
 mod bugreport;
 mod commands;
 mod configure;
@@ -112,6 +113,9 @@ pub fn run() {
             commands::get_mods,
             commands::save_mods,
             commands::get_storage,
+            commands::get_shared_downloads,
+            commands::share_downloads_now,
+            commands::delete_unused_shared,
             commands::get_downloads,
             commands::delete_downloads,
             commands::open_portable,

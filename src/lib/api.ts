@@ -32,6 +32,25 @@ export interface Settings {
   checkOnStart: boolean;
   /** Look for a new version of this app when it opens. */
   checkAppOnStart: boolean;
+  /** Folder of downloads shared by mod lists. null: off. */
+  sharedDownloads: string | null;
+  /** Portable lists share too. */
+  sharePortable: boolean;
+}
+
+export interface SharedDownloads {
+  /** null while sharing is off. */
+  store: { files: number; bytes: number; unusedFiles: number; unusedBytes: number } | null;
+  /** Space taken by separate copies of the same download. */
+  duplicates: number;
+}
+
+export interface Deleted {
+  /** Space really freed. */
+  bytes: number;
+  /** Removed from the list, but still in the shared folder or another list. */
+  shared: number;
+  failed: number;
 }
 
 /** A newer version of this app. */
@@ -235,6 +254,8 @@ export interface Storage {
   downloadsBytes: number;
   /** null: the app can't tell. */
   oldBytes: number | null;
+  /** Also in the shared folder or another list: deleting them here frees no space. */
+  sharedBytes: number;
 }
 
 export interface UpdateInfo {
@@ -443,7 +464,11 @@ export const api = {
   getDownloads: (id: string) => invoke<Downloads | null>("get_downloads", { id }),
   getStorage: (id: string) => invoke<Storage>("get_storage", { id }),
   deleteDownloads: (id: string, onlyOld: boolean) =>
-    invoke<{ bytes: number; failed: number }>("delete_downloads", { id, onlyOld }),
+    invoke<Deleted>("delete_downloads", { id, onlyOld }),
+  getSharedDownloads: () => invoke<SharedDownloads>("get_shared_downloads"),
+  shareDownloadsNow: () =>
+    invoke<{ added: number; merged: number; freed: number; elsewhere: number }>("share_downloads_now"),
+  deleteUnusedShared: () => invoke<Deleted>("delete_unused_shared"),
   checkUpdates: () => invoke<UpdateInfo[]>("check_updates"),
   stopInstall: () => invoke<void>("stop_install"),
   onInstallRun: (cb: (s: InstallSnapshot) => void): Promise<UnlistenFn> =>

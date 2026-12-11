@@ -11,6 +11,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::appupdate;
+use crate::archives;
 use crate::configure::{self, backup};
 use crate::domain::engine_rules::{download_steps, OPENMW_DOWNLOADS};
 use crate::domain::platform::ToolRole;
@@ -872,6 +873,84 @@ pub async fn get_storage(
     .await
 }
 
+/// The caches of the lists that use the shared downloads folder.
+fn sharing_caches(i: &Instances, packs: &PackStore, s: &Settings) -> Vec<PathBuf> {
+    let lists = i.store.list().into_iter().filter_map(|l| l.instance);
+    lists
+        .filter(|inst| inst.record.mode == Mode::Standard || s.share_portable)
+        .map(|inst| instance_umo(&inst, packs).cache_dir())
+        .collect()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedDownloads {
+    /// `None` while sharing is off.
+    store: Option<archives::StoreInfo>,
+    /// Space taken by separate copies of the same download.
+    duplicates: u64,
+}
+
+/// The shared downloads folder, and what sharing could still save.
+#[tauri::command]
+pub async fn get_shared_downloads(
+    jobs: State<'_, Jobs>,
+    instances: State<'_, Instances>,
+    packs: State<'_, PackStore>,
+) -> Result<SharedDownloads, String> {
+    let (jobs, i, packs) = (jobs.inner().clone(), instances.inner().clone(), packs.inner().clone());
+    blocking(move || {
+        let s = settings::load(jobs.data_dir());
+        let mut folders = sharing_caches(&i, &packs, &s);
+        folders.extend(s.shared_downloads.clone());
+        Ok(SharedDownloads {
+            store: s.shared_downloads.as_deref().map(archives::info),
+            duplicates: archives::duplicates(&folders),
+        })
+    })
+    .await
+}
+
+/// Puts the downloads of every sharing list into the shared folder. Copies of
+/// files that are already there become links.
+#[tauri::command]
+pub async fn share_downloads_now(
+    jobs: State<'_, Jobs>,
+    instances: State<'_, Instances>,
+    packs: State<'_, PackStore>,
+) -> Result<archives::Given, String> {
+    let (jobs, i, packs) = (jobs.inner().clone(), instances.inner().clone(), packs.inner().clone());
+    blocking(move || {
+        let _running = jobs.start("", Kind::Cleanup)?;
+        let s = settings::load(jobs.data_dir());
+        let store = s.shared_downloads.clone().ok_or("Turn on shared downloads first.")?;
+        archives::prepare(&store)?;
+        let mut out = archives::Given::default();
+        for cache in sharing_caches(&i, &packs, &s) {
+            let g = archives::give(&store, &cache, true, jobs.stop_flag());
+            out.added += g.added;
+            out.merged += g.merged;
+            out.freed += g.freed;
+            out.elsewhere += g.elsewhere;
+        }
+        Ok(out)
+    })
+    .await
+}
+
+/// Deletes the shared downloads no mod list uses. The UI warns and asks first.
+#[tauri::command]
+pub async fn delete_unused_shared(jobs: State<'_, Jobs>) -> Result<Deleted, String> {
+    let jobs = jobs.inner().clone();
+    blocking(move || {
+        let _running = jobs.start("", Kind::Cleanup)?;
+        let store =
+            settings::load(jobs.data_dir()).shared_downloads.ok_or("Turn on shared downloads first.")?;
+        Ok(archives::remove_unused(&store))
+    })
+    .await
+}
+
 /// Real mod names by umo's names. Empty if the site can't be reached.
 fn mod_names(list: &str) -> std::collections::HashMap<String, String> {
     let mods = lists::mods(list).unwrap_or_default();
@@ -1448,6 +1527,15 @@ fn install(
         preparing(jobs, "Copying your saved games first…");
         crate::instance::saves::copy(&inst, "Update")?;
     }
+    let store = shared_store(jobs.data_dir(), &inst).filter(|_| kind == Kind::Install);
+    let mut taken = 0;
+    if let Some(store) = &store {
+        preparing(jobs, "Looking for these downloads in the shared folder…");
+        if let Some(r) = Records::ask(&umo, &list) {
+            let t = archives::take(store, &umo.cache_dir(), &|m, s| r.wants(m, s), jobs.stop_flag());
+            taken = t.linked + t.copied;
+        }
+    }
     jobs.update(|s| s.preparing = None);
     let skip = skip_plan(&inst)?;
     let req = install::Request {
@@ -1470,11 +1558,43 @@ fn install(
         Kind::Details => lists::latest().ok().map(|(v, _)| v),
         _ => None,
     };
-    let result = install::run_for(&inst, version, jobs, &req, changed, open);
+    let mut result = install::run_for(&inst, version, jobs, &req, changed, open);
     if umo.holds(&key) {
         return Err("umo saved your Nexus key in this mod list's folder. Don't share the folder, and cancel the key on the Nexus website.".into());
     }
+    // Also after Stop or a failure: what was downloaded is still good.
+    if let Some(store) = &store {
+        let given = archives::give(store, &umo.cache_dir(), false, &AtomicBool::new(false));
+        if let Ok(out) = &mut result {
+            out.message += &shared_note(taken, &given);
+        }
+    }
     result
+}
+
+/// The shared downloads folder, if this list uses it.
+fn shared_store(data_dir: &std::path::Path, inst: &Instance) -> Option<PathBuf> {
+    let s = settings::load(data_dir);
+    let store = s.shared_downloads?;
+    (inst.record.mode == Mode::Standard || s.share_portable).then_some(store)
+}
+
+fn shared_note(taken: usize, given: &archives::Given) -> String {
+    let files = |n: usize| if n == 1 { "1 download".to_string() } else { format!("{n} downloads") };
+    let mut out = String::new();
+    if taken > 0 {
+        out += &format!("\n{} came from the shared folder.", files(taken));
+    }
+    if given.added > 0 {
+        out += &format!("\n{} added to the shared folder.", files(given.added));
+    }
+    if given.elsewhere > 0 {
+        out += &format!(
+            "\n{} couldn't be shared: this mod list is on another drive than the shared folder.",
+            files(given.elsewhere)
+        );
+    }
+    out
 }
 
 /// Stop before installing if the rest of the mods won't fit.

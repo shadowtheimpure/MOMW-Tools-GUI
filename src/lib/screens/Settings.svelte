@@ -4,7 +4,7 @@
   import ErrorBox from "../ErrorBox.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
-  import { api, errorText, type AppInfo, type Settings } from "../api";
+  import { api, errorText, formatBytes, type AppInfo, type Settings, type SharedDownloads } from "../api";
   import { checkAppUpdate } from "../newVersion.svelte";
 
   let settings = $state<Settings | null>(null);
@@ -21,7 +21,61 @@
     } catch (e) {
       error = errorText(e);
     }
+    await loadShared();
   });
+
+  let shared = $state<SharedDownloads | null>(null);
+  let sharing = $state("");
+  let askingUnused = $state(false);
+
+  async function loadShared() {
+    try {
+      shared = await api.getSharedDownloads();
+    } catch (e) {
+      error ||= errorText(e);
+    }
+  }
+
+  async function pickShared() {
+    try {
+      const p = await open({ directory: true, multiple: false, title: "Where should shared downloads go?" });
+      if (typeof p === "string") await change({ sharedDownloads: p });
+    } catch (e) {
+      error = errorText(e);
+    }
+    await loadShared();
+  }
+
+  async function shareNow() {
+    error = done = "";
+    sharing = "Sharing downloads… This can take a while.";
+    try {
+      const g = await api.shareDownloadsNow();
+      const files = (n: number) => (n === 1 ? "1 download" : `${n} downloads`);
+      done = `${files(g.added)} added to the shared folder. ${files(g.merged)} replaced by links, ${formatBytes(g.freed)} freed.`;
+      if (g.elsewhere)
+        done += ` ${files(g.elsewhere)} couldn't be shared because their mod list is on another drive than the shared folder.`;
+    } catch (e) {
+      error = errorText(e);
+    }
+    sharing = "";
+    await loadShared();
+  }
+
+  async function removeUnused() {
+    error = done = "";
+    sharing = "Deleting…";
+    try {
+      const d = await api.deleteUnusedShared();
+      done = `${formatBytes(d.bytes)} freed.`;
+      if (d.failed) error = `${d.failed} files couldn't be deleted. Another program may be using them.`;
+    } catch (e) {
+      error = errorText(e);
+    }
+    askingUnused = false;
+    sharing = "";
+    await loadShared();
+  }
 
   async function change(part: Partial<Settings>) {
     error = done = "";
@@ -83,6 +137,87 @@
           <button onclick={() => change({ defaultFolder: null })}>Clear</button>
         {/if}
       </div>
+    </div>
+
+    <div class="card">
+      <h2>Shared downloads</h2>
+      <p class="muted">
+        Mod lists often use the same mods. With this on, each download is kept once in a shared folder, and every list
+        that needs it gets a link to it, which takes no extra space. A list then gets those mods without downloading
+        them again, and without a Nexus page for each one. Links only work on one drive: put the shared folder on the
+        same drive as your mod lists. A list on another drive gets a copy instead.
+      </p>
+      <div class="mono path">{settings.sharedDownloads ?? "Off"}</div>
+      <div class="row gap">
+        <button disabled={!!sharing} onclick={pickShared}>
+          {settings.sharedDownloads ? "Choose another folder…" : "Turn on and choose folder…"}
+        </button>
+        {#if settings.sharedDownloads}
+          <button disabled={!!sharing} onclick={() => change({ sharedDownloads: null }).then(loadShared)}>
+            Turn off
+          </button>
+        {/if}
+      </div>
+      {#if settings.sharedDownloads}
+        <p class="muted">
+          Turning it off keeps the folder and the files your lists already have. Each list keeps a whole copy of its
+          downloads.
+        </p>
+      {/if}
+      <label class="tick gap">
+        <input
+          type="checkbox"
+          checked={settings.sharePortable}
+          disabled={!!sharing}
+          onchange={(e) => change({ sharePortable: e.currentTarget.checked }).then(loadShared)}
+        />
+        <span>Portable mod lists share too</span>
+      </label>
+      <p class="muted">A portable folder still holds whole files, so it can be moved or copied as before.</p>
+      {#if shared}
+        <table class="kv gap">
+          <tbody>
+            {#if shared.store}
+              <tr>
+                <td>In the shared folder</td>
+                <td>{formatBytes(shared.store.bytes)} ({shared.store.files} files)</td>
+              </tr>
+              <tr><td>Used by no mod list</td><td>{formatBytes(shared.store.unusedBytes)}</td></tr>
+            {/if}
+            <tr><td>Space taken by copies of the same download</td><td>{formatBytes(shared.duplicates)}</td></tr>
+          </tbody>
+        </table>
+      {/if}
+      {#if sharing}<p class="muted">{sharing}</p>{/if}
+      {#if settings.sharedDownloads}
+        {#if askingUnused}
+          <div class="msg warn gap">
+            <p>
+              <strong>
+                Delete {formatBytes(shared?.store?.unusedBytes ?? 0)} of downloads no mod list uses? This can't be undone.
+              </strong>
+            </p>
+            <p>A list that needs one of them later downloads it again. Some older files may no longer be available.</p>
+            <div class="row">
+              <button class="danger" disabled={!!sharing} onclick={removeUnused}>Delete for good</button>
+              <button disabled={!!sharing} onclick={() => (askingUnused = false)}>Cancel</button>
+            </div>
+          </div>
+        {:else}
+          <div class="row gap">
+            <button disabled={!!sharing} onclick={shareNow}>Share existing downloads now</button>
+            {#if shared?.store?.unusedFiles}
+              <button disabled={!!sharing} onclick={() => ((done = error = ""), (askingUnused = true))}>
+                Delete unused downloads…
+              </button>
+            {/if}
+          </div>
+          <p class="muted">
+            New downloads are shared after each Install. "Share existing downloads now" adds the downloads your lists
+            already have, and replaces separate copies of the same file with links.
+          </p>
+        {/if}
+      {/if}
     </div>
 
     <div class="card">

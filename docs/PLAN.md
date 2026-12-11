@@ -543,3 +543,12 @@ Because the project is standalone (D5), every pack update could change tool beha
 - File names of releases are now part of how this works: `MOMW-Tools-GUI-<version>-windows-x64.zip` with `MOMW Tools GUI.exe` in it, `MOMW-Tools-GUI-<version>-x86_64.AppImage`, and the tag `v<version>`.
 - The version shown at the bottom left now comes from the app itself.
 - Tested: 137 unit tests on Windows, 122 on Linux; the real 0.10.1 release was downloaded and put in place in a test folder on both; the window with pretend data. Not tested: the whole update in the real app, and the restart. That needs two versions that both have it.
+
+**Shared downloads (2026-12-11):**
+- User request: don't keep a separate copy of a download that several lists use. User decision: a shared folder with hard links (option B), for Standard lists, and Portable ones if the user turns it on.
+- Read in umo 0.11.4's source: a file at `archive-cache/<mod>/<file>_<version>.archive` that matches the list's size and SHA-256 is taken as downloaded ("adding lose archive to cache"), and then no Nexus link is asked for. umo never writes into a finished download: new ones are made as `.part` and renamed. It does change unpacked mods in place (tes3cmd, mipmaps, permissions), so mod folders are not shared.
+- Not chosen: one umo cache for all lists. `cache.db` also holds what is unpacked, by list name, so two lists of the same name would mix up.
+- `archives.rs`: before Install, `take` links the files the list wants (`Records::wants`) from the shared folder into its cache, or copies them from another drive. After Install, also after Stop or a failure, `give` links its finished downloads into the shared folder. A different file under the same name replaces the shared one. "Share existing downloads now" on Settings compares same-size files byte by byte and replaces equal copies with links. A file with one link is used by no list; Settings can delete those.
+- Storage shows shared downloads; deleting them from a list counts as freeing nothing. Settings shows the space separate copies of the same download take.
+- Tested: 168 unit tests on Windows and 155 on Linux, also with a list on another drive (Windows C: and E:, WSL /tmp and /mnt/c). The Settings card in the Linux test copy with two pretend lists: sharing existing downloads (2 added, 1 copy made a link, link counts checked on disk) and Storage showing them as shared. Not tested: a real install that takes files from the shared folder, deleting unused ones on screen.
+

@@ -26,12 +26,18 @@ pub struct Storage {
     pub downloads_bytes: u64,
     /// `None` if it can't be told which downloads are old.
     pub old_bytes: Option<u64>,
+    /// Downloads that are also in the shared folder or another list, so
+    /// deleting them here frees no space.
+    pub shared_bytes: u64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Deleted {
+    /// Space really freed.
     pub bytes: u64,
+    /// Removed here, but still kept in the shared folder or another list.
+    pub shared: u64,
     /// Files that couldn't be deleted.
     pub failed: usize,
 }
@@ -70,17 +76,34 @@ impl Records {
         Records::parse(&umo.wanted(mod_list)?, &umo.records("installed", mod_list)?)
     }
 
+    /// The list wants this file now.
+    pub fn wants(&self, name: &str, stem: &str) -> bool {
+        self.wanted.contains(&(name.to_string(), stem.to_string()))
+    }
+
     fn is_old(&self, name: &str, stem: &str) -> bool {
         // Mods umo doesn't know for this list may belong to something else.
         self.mods.contains(name) && !self.wanted.contains(&(name.to_string(), stem.to_string()))
     }
 }
 
-struct Archive {
-    path: PathBuf,
-    folder: String,
-    stem: String,
-    bytes: u64,
+pub(crate) struct Archive {
+    pub path: PathBuf,
+    pub folder: String,
+    pub stem: String,
+    pub bytes: u64,
+}
+
+impl Archive {
+    /// Not a half-finished `.part`.
+    pub fn finished(&self) -> bool {
+        self.path.extension().is_some_and(|e| e == "archive")
+    }
+
+    /// More than one name for the same file: it is shared.
+    fn shared(&self) -> bool {
+        crate::archives::facts(&self.path).is_some_and(|f| f.links > 1)
+    }
 }
 
 fn real_dir(p: &Path) -> bool {
@@ -88,7 +111,7 @@ fn real_dir(p: &Path) -> bool {
 }
 
 /// Only files named and placed the way umo does. Links aren't followed.
-fn archives(cache: &Path) -> Vec<Archive> {
+pub(crate) fn archives(cache: &Path) -> Vec<Archive> {
     let root = cache.join("archive-cache");
     let mut out = vec![];
     if !real_dir(&root) {
@@ -162,6 +185,7 @@ pub fn storage(mods: &Path, cache: &Path, records: Option<&Records>) -> Storage 
         mods_bytes: folder_bytes(mods),
         downloads_bytes: sum(&|_| true),
         old_bytes: records.map(|r| sum(&|a| r.is_old(&a.folder, &a.stem))),
+        shared_bytes: sum(&Archive::shared),
     }
 }
 
@@ -179,8 +203,9 @@ pub fn delete(cache: &Path, which: Which, records: Option<&Records>) -> Result<D
         if !go {
             continue;
         }
+        let shared = a.shared();
         if fs::remove_file(&a.path).is_ok() {
-            out.bytes += a.bytes;
+            *(if shared { &mut out.shared } else { &mut out.bytes }) += a.bytes;
             if let Some(dir) = a.path.parent() {
                 // Only works if nothing else is in it.
                 let _ = fs::remove_dir(dir);
@@ -259,10 +284,16 @@ mod tests {
         let (t, cache) = set_up();
         let r = records();
         let s = storage(&t.0.join("mods"), &cache, Some(&r));
-        assert_eq!(s, Storage { mods_bytes: 100, downloads_bytes: 156, old_bytes: Some(60) });
+        assert_eq!(
+            s,
+            Storage { mods_bytes: 100, downloads_bytes: 156, old_bytes: Some(60), shared_bytes: 0 }
+        );
         assert_eq!(storage(&t.0.join("mods"), &cache, None).old_bytes, None);
         assert!(delete(&cache, Which::Old, None).is_err());
-        assert_eq!(delete(&cache, Which::Old, Some(&r)).unwrap(), Deleted { bytes: 60, failed: 0 });
+        assert_eq!(
+            delete(&cache, Which::Old, Some(&r)).unwrap(),
+            Deleted { bytes: 60, shared: 0, failed: 0 }
+        );
         let ac = cache.join("archive-cache");
         assert!(!ac.join("Nice/Main_1.0.archive").exists() && !ac.join("Removed").exists());
         for kept in ["Nice/Main_2.0.archive", "Nice/Main_2.0.archive.part", "Nice/Extra.archive"] {
@@ -274,7 +305,7 @@ mod tests {
     #[test]
     fn deleting_all_keeps_everything_else() {
         let (t, cache) = set_up();
-        assert_eq!(delete(&cache, Which::All, None).unwrap(), Deleted { bytes: 156, failed: 0 });
+        assert_eq!(delete(&cache, Which::All, None).unwrap(), Deleted { bytes: 156, shared: 0, failed: 0 });
         let ac = cache.join("archive-cache");
         for kept in ["Nice/my notes.txt", "Nice/deeper/x.archive", "loose.archive"] {
             assert!(ac.join(kept).exists(), "{kept}");
