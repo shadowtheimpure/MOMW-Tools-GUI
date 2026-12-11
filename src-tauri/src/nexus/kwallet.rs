@@ -71,7 +71,18 @@ impl KWallet {
         done
     }
 
+    /// Whether there is surely no such entry. Asked without opening the wallet,
+    /// so no password window shows, nor the one that makes a new wallet. While
+    /// that one is open, KWallet answers nothing at all (seen on CachyOS).
+    fn none(&self, key: &str) -> Result<bool, String> {
+        let wallet: String = self.call("networkWallet", &())?;
+        self.call("keyDoesNotExist", &(wallet, FOLDER, key))
+    }
+
     pub fn get(&self, key: &str) -> Result<Option<String>, String> {
+        if self.none(key)? {
+            return Ok(None);
+        }
         self.with(|h| {
             if !self.call::<_, bool>("hasEntry", &(h, FOLDER, key, APP))? {
                 return Ok(None);
@@ -94,6 +105,9 @@ impl KWallet {
 
     /// Succeeds if there was nothing to delete.
     pub fn delete(&self, key: &str) -> Result<(), String> {
+        if self.none(key)? {
+            return Ok(());
+        }
         self.with(|h| {
             if self.call::<_, bool>("hasEntry", &(h, FOLDER, key, APP))?
                 && self.call::<_, i32>("removeEntry", &(h, FOLDER, key, APP))? != 0

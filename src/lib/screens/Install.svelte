@@ -113,17 +113,26 @@
       ? `${formatBytes(m.doneBytes)} of ${formatBytes(m.totalBytes)}`
       : stages[m.stage];
 
+  let checking = $state(false);
+  // Not awaited: the steps don't wait for Nexus, or the password storage, to answer.
+  function checkNexus() {
+    checking = true;
+    api
+      .nexusStatus()
+      .then(
+        (n) => {
+          nexus = n;
+          progress.nexus = n;
+        },
+        (e) => (error = errorText(e)),
+      )
+      .finally(() => (checking = false));
+  }
+
   onMount(() => {
     let stop: (() => void) | undefined;
     let gone = false;
-    // Not awaited: the steps don't wait for Nexus to answer.
-    api.nexusStatus().then(
-      (n) => {
-        nexus = n;
-        progress.nexus = n;
-      },
-      (e) => (error = errorText(e)),
-    );
+    checkNexus();
     (async () => {
       const unlisten = await api.onInstallRun((s) => {
         const ended = snap?.running && !s.running;
@@ -173,9 +182,16 @@
 
   {#if error}<ErrorBox text={error} />{/if}
   {#if nexus && !nexus.signedIn}
-    <div class="msg warn">Sign in on the “Nexus account” screen first.</div>
+    <div class="msg warn">
+      {#if nexus.problem}
+        <p>{nexus.problem}</p>
+        <button disabled={checking} onclick={checkNexus}>{checking ? "Checking…" : "Try again"}</button>
+      {:else}
+        Sign in on the “Nexus account” screen first.
+      {/if}
+    </div>
   {:else if !nexus}
-    <p class="muted">Checking your Nexus account…</p>
+    <p class="muted">Checking your Nexus account… If your password storage asks for its password, enter it there.</p>
   {/if}
 
   <div class="card">

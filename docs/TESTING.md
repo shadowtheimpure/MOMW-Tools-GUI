@@ -151,6 +151,8 @@ Tested only by Claude:
 
 ## Not tested yet
 
+- New after 0.11.2, tested only by Claude with automated tests and in a CachyOS VM (live session, KDE Plasma 6, network blocked, a fake key in a password-protected KWallet that was locked): the password storage is asked for the Nexus key once per run, not by each screen, so only one KWallet password window shows; the app waits for it at most 90 seconds. While it waits, the screens say to enter the storage's password; after that they say it didn't answer, that its window may be behind the app, and offer Try again, which worked after the password was entered. 0.11.2 on the same VM stayed on "Checking…" while the window was open (it was behind the app), and asked again on each screen. With no key saved, KWallet is asked whether there is one without opening the wallet, so no window shows; this direct KWallet path wasn't used in the VM, where KDE's ksecretd offers the Secret Service.
+
 - A real update of a list to a newer version, because lists rarely change. Claude has tested pretend updates on Windows: from start to end, stopped partway, with mods turned off, and with your own mods added.
 - Installing a whole list with a Free account (not planned, because it takes too long)
 - `.rar` mods split into several files

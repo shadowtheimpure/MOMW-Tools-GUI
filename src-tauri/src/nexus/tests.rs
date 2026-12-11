@@ -187,6 +187,56 @@ fn works_without_password_storage_until_closed() {
     assert!(!n.sign_out().unwrap().signed_in && n.key().unwrap().is_none());
 }
 
+/// Like a password storage that shows its own password window: slow, and
+/// counts how often it is asked.
+struct Slow {
+    asked: Arc<std::sync::atomic::AtomicUsize>,
+    open: Arc<AtomicBool>,
+}
+
+impl KeyStore for Slow {
+    fn get(&self) -> Result<Option<ApiKey>, String> {
+        self.asked.fetch_add(1, Ordering::SeqCst);
+        while !self.open.load(Ordering::SeqCst) {
+            thread::sleep(Duration::from_millis(20));
+        }
+        Ok(ApiKey::parse(FAKE))
+    }
+    fn set(&self, _: &ApiKey) -> Result<(), String> {
+        Ok(())
+    }
+    fn delete(&self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+#[test]
+fn the_password_storage_is_asked_once_and_not_waited_for_forever() {
+    let (asked, open) = (Arc::default(), Arc::new(AtomicBool::new(false)));
+    let store = Slow { asked: Arc::clone(&asked), open: Arc::clone(&open) };
+    let n = Nexus::waiting(Box::new(store), Servers::default(), Duration::from_millis(300));
+    // Nobody has entered the storage's password yet. The second gives up with the first.
+    let start = Instant::now();
+    let both: Vec<_> = (0..2)
+        .map(|_| {
+            let n = n.clone();
+            thread::spawn(move || n.key())
+        })
+        .collect();
+    for t in both {
+        assert_eq!(t.join().unwrap().unwrap_err(), STORE_SLOW);
+    }
+    assert!(start.elapsed() < Duration::from_millis(550), "{:?}", start.elapsed());
+    assert!(!n.status().signed_in && n.status().problem.as_deref() == Some(STORE_SLOW));
+    open.store(true, Ordering::SeqCst);
+    assert!(n.key().unwrap().is_some());
+    assert!(n.key().unwrap().is_some());
+    // Still the first window, answered once.
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    n.sign_out().unwrap();
+    assert!(n.key().unwrap().is_none());
+}
+
 #[test]
 fn cancel_is_quick_and_allows_another_try() {
     let (sso, _h) = ws(None, Duration::from_secs(30));

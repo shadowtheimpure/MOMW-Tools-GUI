@@ -95,7 +95,7 @@
   {#if error}<ErrorBox text={error} />{/if}
 
   {#if loading}
-    <p class="muted">Checking…</p>
+    <p class="muted">Checking… If your password storage asks for its password, enter it there.</p>
   {:else if status?.signedIn}
     <div class="card">
       <div class="row spread">
@@ -130,7 +130,12 @@
       </p>
     </div>
   {:else}
-    {#if status?.problem}<div class="msg warn">{status.problem}</div>{/if}
+    {#if status?.problem}
+      <div class="msg warn">
+        <p>{status.problem}</p>
+        <button disabled={busy} onclick={refresh}>Try again</button>
+      </div>
+    {/if}
     <div class="card">
       <h2>Sign in on the Nexus website</h2>
       {#if waiting}
