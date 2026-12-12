@@ -121,9 +121,9 @@ fn free_accounts_and_sign_out() {
     let store = Memory::default();
     let n = nexus(&store, "ws://127.0.0.1:9", &api);
     assert!(!n.use_key(FAKE).unwrap().account.unwrap().premium);
-    assert!(!n.status().account.unwrap().premium);
+    assert!(!n.status(false).account.unwrap().premium);
     assert!(!n.sign_out().unwrap().signed_in);
-    assert!(store.get().unwrap().is_none() && !n.status().signed_in);
+    assert!(store.get().unwrap().is_none() && !n.status(false).signed_in);
 }
 
 #[test]
@@ -188,19 +188,26 @@ fn works_without_password_storage_until_closed() {
 }
 
 /// Like a password storage that shows its own password window: slow, and
-/// counts how often it is asked.
+/// counts how often it is asked. Its window can be refused.
+#[derive(Clone, Default)]
 struct Slow {
     asked: Arc<std::sync::atomic::AtomicUsize>,
     open: Arc<AtomicBool>,
+    refused: Arc<AtomicBool>,
 }
 
 impl KeyStore for Slow {
     fn get(&self) -> Result<Option<ApiKey>, String> {
         self.asked.fetch_add(1, Ordering::SeqCst);
-        while !self.open.load(Ordering::SeqCst) {
+        loop {
+            if self.refused.swap(false, Ordering::SeqCst) {
+                return Err("refused".into());
+            }
+            if self.open.load(Ordering::SeqCst) {
+                return Ok(ApiKey::parse(FAKE));
+            }
             thread::sleep(Duration::from_millis(20));
         }
-        Ok(ApiKey::parse(FAKE))
     }
     fn set(&self, _: &ApiKey) -> Result<(), String> {
         Ok(())
@@ -212,29 +219,47 @@ impl KeyStore for Slow {
 
 #[test]
 fn the_password_storage_is_asked_once_and_not_waited_for_forever() {
-    let (asked, open) = (Arc::default(), Arc::new(AtomicBool::new(false)));
-    let store = Slow { asked: Arc::clone(&asked), open: Arc::clone(&open) };
-    let n = Nexus::waiting(Box::new(store), Servers::default(), Duration::from_millis(300));
-    // Nobody has entered the storage's password yet. The second gives up with the first.
+    let store = Slow::default();
+    let n = Nexus::waiting(Box::new(store.clone()), Servers::default(), Duration::from_millis(300));
+    // Nobody has entered the storage's password yet. Screens that ask later
+    // share the first wait instead of starting their own.
     let start = Instant::now();
     let both: Vec<_> = (0..2)
-        .map(|_| {
+        .map(|i| {
             let n = n.clone();
+            thread::sleep(Duration::from_millis(150 * i));
             thread::spawn(move || n.key())
         })
         .collect();
     for t in both {
         assert_eq!(t.join().unwrap().unwrap_err(), STORE_SLOW);
     }
-    assert!(start.elapsed() < Duration::from_millis(550), "{:?}", start.elapsed());
-    assert!(!n.status().signed_in && n.status().problem.as_deref() == Some(STORE_SLOW));
-    open.store(true, Ordering::SeqCst);
+    assert!(start.elapsed() < Duration::from_millis(450), "{:?}", start.elapsed());
+    // Once the wait is over, nobody waits again, Try again included.
+    let start = Instant::now();
+    assert!(!n.status(false).signed_in && n.status(true).problem.as_deref() == Some(STORE_SLOW));
+    assert!(start.elapsed() < Duration::from_millis(100), "{:?}", start.elapsed());
+    store.open.store(true, Ordering::SeqCst);
+    thread::sleep(Duration::from_millis(100));
     assert!(n.key().unwrap().is_some());
     assert!(n.key().unwrap().is_some());
     // Still the first window, answered once.
-    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    assert_eq!(store.asked.load(Ordering::SeqCst), 1);
     n.sign_out().unwrap();
     assert!(n.key().unwrap().is_none());
+}
+
+#[test]
+fn a_refused_password_window_is_shown_again_only_on_try_again() {
+    let store = Slow::default();
+    let n = Nexus::waiting(Box::new(store.clone()), Servers::default(), Duration::from_secs(5));
+    store.refused.store(true, Ordering::SeqCst);
+    assert_eq!(n.key().unwrap_err(), "refused");
+    assert_eq!(n.status(false).problem.as_deref(), Some("refused"));
+    assert_eq!(store.asked.load(Ordering::SeqCst), 1);
+    store.open.store(true, Ordering::SeqCst);
+    assert!(n.status(true).signed_in);
+    assert_eq!(store.asked.load(Ordering::SeqCst), 2);
 }
 
 #[test]

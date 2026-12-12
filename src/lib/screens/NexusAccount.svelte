@@ -15,11 +15,11 @@
 
   let busy = $derived(waiting || saving);
 
-  async function refresh() {
+  async function refresh(again = false) {
     loading = true;
     error = "";
     try {
-      status = await api.nexusStatus();
+      status = await api.nexusStatus(again);
     } catch (e) {
       error = errorText(e);
     } finally {
@@ -108,7 +108,7 @@
           {/if}
         </div>
         <div class="row">
-          {#if status.problem}<button disabled={busy} onclick={refresh}>Try again</button>{/if}
+          {#if status.problem}<button disabled={busy} onclick={() => refresh(true)}>Try again</button>{/if}
           <button disabled={busy} onclick={signOut}>Sign out</button>
         </div>
       </div>
@@ -133,7 +133,7 @@
     {#if status?.problem}
       <div class="msg warn">
         <p>{status.problem}</p>
-        <button disabled={busy} onclick={refresh}>Try again</button>
+        <button disabled={busy} onclick={() => refresh(true)}>Try again</button>
       </div>
     {/if}
     <div class="card">

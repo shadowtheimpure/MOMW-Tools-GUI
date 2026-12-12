@@ -115,10 +115,10 @@
 
   let checking = $state(false);
   // Not awaited: the steps don't wait for Nexus, or the password storage, to answer.
-  function checkNexus() {
+  function checkNexus(again = false) {
     checking = true;
     api
-      .nexusStatus()
+      .nexusStatus(again)
       .then(
         (n) => {
           nexus = n;
@@ -185,7 +185,7 @@
     <div class="msg warn">
       {#if nexus.problem}
         <p>{nexus.problem}</p>
-        <button disabled={checking} onclick={checkNexus}>{checking ? "Checking…" : "Try again"}</button>
+        <button disabled={checking} onclick={() => checkNexus(true)}>{checking ? "Checking…" : "Try again"}</button>
       {:else}
         Sign in on the “Nexus account” screen first.
       {/if}

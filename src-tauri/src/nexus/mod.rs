@@ -14,8 +14,7 @@ pub mod sso;
 mod tests;
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -32,17 +31,24 @@ pub const STORE_SLOW: &str = "Your computer's password storage didn't answer. It
      enter its own password (KWallet, GNOME Keyring or KeePassXC): look for its window, which may be behind this one, \
      then click Try again.";
 
-type Read = Result<Option<ApiKey>, String>;
-
 /// The key as the password storage last gave it. Reading it can show the
 /// storage's password window, so it is read once and not by two at a time.
+/// Every screen shares one read and one wait.
 #[derive(Default)]
 struct Saved {
     known: Option<Option<ApiKey>>,
-    /// A read still waiting for the user.
-    asking: Option<Receiver<Read>>,
-    /// When the last wait ran out. Whoever was waiting behind it gives up too.
-    gave_up: Option<Instant>,
+    /// When the read still waiting for the user began.
+    asking: Option<Instant>,
+    /// Why the last read failed. Kept until the user tries again, so that
+    /// opening a screen doesn't show the storage's window again.
+    failed: Option<String>,
+}
+
+impl Saved {
+    /// What a sign-in or sign-out left. A read still waiting is outdated.
+    fn set(&mut self, known: Option<Option<ApiKey>>) {
+        *self = Saved { known, ..Saved::default() };
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -76,6 +82,8 @@ impl Default for Servers {
 struct Inner {
     store: Box<dyn KeyStore>,
     saved: Mutex<Saved>,
+    /// Signalled when a read of the password storage ends.
+    answered: Condvar,
     wait: Duration,
     servers: Servers,
     /// Used when the password storage doesn't work.
@@ -104,6 +112,7 @@ impl Nexus {
         Nexus(Arc::new(Inner {
             store,
             saved: Mutex::default(),
+            answered: Condvar::new(),
             wait,
             servers,
             session: Mutex::default(),
@@ -114,45 +123,69 @@ impl Nexus {
 
     /// The saved key, for passing to umo.
     pub fn key(&self) -> Result<Option<ApiKey>, String> {
+        self.read_key(false)
+    }
+
+    /// `again`: the user asked to try again, so a read that failed is
+    /// tried again. A read still waiting for the user is never started twice.
+    fn read_key(&self, again: bool) -> Result<Option<ApiKey>, String> {
         if let Some(k) = self.0.session.lock().unwrap().clone() {
             return Ok(Some(k));
         }
-        let asked = Instant::now();
         let mut saved = self.0.saved.lock().unwrap();
         if let Some(k) = &saved.known {
             return Ok(k.clone());
         }
-        if saved.gave_up.is_some_and(|t| t >= asked) {
-            return Err(STORE_SLOW.into());
-        }
-        let rx = saved.asking.take().unwrap_or_else(|| {
-            let (tx, rx) = mpsc::channel();
-            let inner = self.0.clone();
-            std::thread::spawn(move || {
-                let _ = tx.send(inner.store.get());
-            });
-            rx
-        });
-        match rx.recv_timeout(self.0.wait) {
-            Ok(r) => {
-                if let Ok(k) = &r {
-                    saved.known = Some(k.clone());
+        let began = match saved.asking {
+            Some(t) => t,
+            None => {
+                if let (Some(e), false) = (&saved.failed, again) {
+                    return Err(e.clone());
                 }
-                r
+                let began = Instant::now();
+                saved.asking = Some(began);
+                saved.failed = None;
+                let inner = self.0.clone();
+                std::thread::spawn(move || {
+                    let read = inner.store.get();
+                    let mut saved = inner.saved.lock().unwrap();
+                    // Unless a sign-in or sign-out came first.
+                    if saved.asking == Some(began) {
+                        match read {
+                            Ok(k) => saved.known = Some(k),
+                            Err(e) => saved.failed = Some(e),
+                        }
+                        saved.asking = None;
+                    }
+                    inner.answered.notify_all();
+                });
+                began
             }
-            Err(RecvTimeoutError::Timeout) => {
-                // The next try waits for the same window.
-                saved.asking = Some(rx);
-                saved.gave_up = Some(Instant::now());
-                Err(STORE_SLOW.into())
+        };
+        // One wait, counted from when the storage was first asked.
+        let end = began + self.0.wait;
+        while saved.asking == Some(began) {
+            let left = end.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(STORE_SLOW.into());
             }
-            Err(RecvTimeoutError::Disconnected) => Err("The password storage stopped answering.".into()),
+            saved = self.0.answered.wait_timeout(saved, left).unwrap().0;
+        }
+        match (saved.known.clone(), saved.failed.clone()) {
+            (Some(k), _) => Ok(k),
+            (None, Some(e)) => Err(e),
+            // Signed in or out meanwhile, without the storage.
+            (None, None) => {
+                drop(saved);
+                Ok(self.0.session.lock().unwrap().clone())
+            }
         }
     }
 
     /// Whether the user is signed in, and as what. Asks Nexus.
-    pub fn status(&self) -> Status {
-        match self.key() {
+    /// `again`: the user clicked Try again.
+    pub fn status(&self, again: bool) -> Status {
+        match self.read_key(again) {
             Ok(Some(key)) => {
                 let remembered = self.0.session.lock().unwrap().is_none();
                 let (account, problem) = match account::check(&self.0.servers.validate, &key) {
@@ -202,7 +235,8 @@ impl Nexus {
     fn save(&self, key: ApiKey, account: Option<Account>, problem: Option<String>) -> Status {
         let mut session = self.0.session.lock().unwrap();
         let remembered = self.0.store.set(&key).is_ok();
-        self.0.saved.lock().unwrap().known = remembered.then(|| Some(key.clone()));
+        self.0.saved.lock().unwrap().set(remembered.then(|| Some(key.clone())));
+        self.0.answered.notify_all();
         *session = if remembered { None } else { Some(key) };
         Status { signed_in: true, remembered, account, problem, api_keys_page: API_KEYS_PAGE }
     }
@@ -213,7 +247,8 @@ impl Nexus {
         let mut session = self.0.session.lock().unwrap();
         let only_in_memory = session.take().is_some();
         let done = self.0.store.delete();
-        self.0.saved.lock().unwrap().known = done.is_ok().then_some(None);
+        self.0.saved.lock().unwrap().set(done.is_ok().then_some(None));
+        self.0.answered.notify_all();
         match done {
             Ok(()) => Ok(signed_out(None)),
             Err(_) if only_in_memory => Ok(signed_out(None)),

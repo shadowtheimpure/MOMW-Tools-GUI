@@ -431,7 +431,8 @@ export interface NexusStatus {
 }
 
 export const api = {
-  nexusStatus: () => invoke<NexusStatus>("nexus_status"),
+  /** `again`: the user clicked Try again. */
+  nexusStatus: (again = false) => invoke<NexusStatus>("nexus_status", { again }),
   nexusSignIn: () => invoke<NexusStatus>("nexus_sign_in"),
   nexusCancel: () => invoke<void>("nexus_cancel"),
   nexusUseKey: (key: string) => invoke<NexusStatus>("nexus_use_key", { key }),

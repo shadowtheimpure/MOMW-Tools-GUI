@@ -537,11 +537,12 @@ pub fn cancel_engine_import(store: State<'_, LocationStore>) {
 
 // ------------------------------------------------------------ nexus
 
-/// Asks Nexus about the saved key, if there is one.
+/// Asks Nexus about the saved key, if there is one. `again`: the user
+/// clicked Try again.
 #[tauri::command]
-pub async fn nexus_status(nexus: State<'_, Nexus>) -> Result<nexus::Status, String> {
+pub async fn nexus_status(nexus: State<'_, Nexus>, again: Option<bool>) -> Result<nexus::Status, String> {
     let n = nexus.inner().clone();
-    blocking(move || Ok(n.status())).await
+    blocking(move || Ok(n.status(again.unwrap_or(false)))).await
 }
 
 /// Opens the Nexus page in the browser and waits for the user. Emits
@@ -1506,7 +1507,7 @@ fn install(
     }
     preparing(jobs, "Checking your Nexus account…");
     let key = nexus.key()?.ok_or("Sign in on the Nexus account screen first.")?;
-    let account = nexus.status();
+    let account = nexus.status(false);
     let account = account.account.ok_or(account.problem.unwrap_or("Sign in again.".into()))?;
     let names = match (kind, account.premium) {
         (Kind::Install, false) => lists::nexus_names(&list),
