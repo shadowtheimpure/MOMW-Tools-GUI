@@ -220,6 +220,13 @@ fn command(req: &Request<'_>, toml: &Path, temp: &Path, extra: &[&str]) -> Comma
     let p = req.inst.paths();
     let mut cmd = process::command(req.inst.tool(req.platform, req.pack_dir, ToolRole::Configurator));
     cmd.current_dir(&p.state).env_remove("MOMW_CONFIGURATOR_CFG");
+    // It starts these, and they get its settings.
+    #[cfg(target_os = "linux")]
+    process::find_own_libraries(
+        &mut cmd,
+        &p.openmw,
+        &["openmw-iniimporter", "openmw-navmeshtool"].map(|n| p.openmw.join(n)),
+    );
     for name in ["TEMP", "TMP", "TMPDIR"] {
         cmd.env(name, temp);
     }
@@ -338,6 +345,10 @@ fn explain(d: &Done) -> String {
     }
     if let Some((tool, why)) = tool_error(&d.log) {
         return match why {
+            Some(why) if why.contains("error while loading shared libraries") => format!(
+                "{tool} failed: {why} This copy of OpenMW needs a library that isn't in its folder or on this \
+                 computer. Use the Linux download from openmw.org, which brings its own. The messages are below."
+            ),
             Some(why) => format!("{tool} failed: {why} The messages are below."),
             None => format!("{tool} failed. The messages are below."),
         };

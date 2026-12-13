@@ -24,6 +24,49 @@ pub fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
     cmd
 }
 
+/// Lets OpenMW's programs find the libraries that came with them. The official
+/// Linux package has start scripts for this, but some builds only have the
+/// programs. `programs` are the ones that `cmd` is or will start.
+#[cfg(target_os = "linux")]
+pub fn find_own_libraries(cmd: &mut Command, openmw: &Path, programs: &[std::path::PathBuf]) {
+    // Scripts do it themselves, and other tools are better off without it.
+    if !programs.iter().any(|p| is_linux_program(p)) {
+        return;
+    }
+    let dirs =
+        ["lib", "lib64", "usr/lib", ""].map(|d| if d.is_empty() { openmw.into() } else { openmw.join(d) });
+    let has_libraries = |d: &std::path::PathBuf| {
+        std::fs::read_dir(d).is_ok_and(|mut l| {
+            l.any(|e| {
+                e.is_ok_and(|e| {
+                    let name = e.file_name().to_string_lossy().into_owned();
+                    name.ends_with(".so") || name.contains(".so.")
+                })
+            })
+        })
+    };
+    let mut dirs: Vec<_> = dirs.into_iter().filter(has_libraries).collect();
+    if dirs.is_empty() {
+        return;
+    }
+    const NAME: &str = "LD_LIBRARY_PATH";
+    // `command` may have changed it already.
+    let set = cmd.get_envs().find(|(n, _)| *n == NAME).map(|(_, v)| v.map(|v| v.to_owned()));
+    let before = set.unwrap_or_else(|| std::env::var_os(NAME)).filter(|v| !v.is_empty());
+    dirs.extend(before.iter().flat_map(std::env::split_paths));
+    // Fails if a folder has a colon in its name, which Linux can't do here.
+    if let Ok(all) = std::env::join_paths(dirs) {
+        cmd.env(NAME, all);
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn is_linux_program(file: &Path) -> bool {
+    use std::io::Read;
+    let mut start = [0; 4];
+    std::fs::File::open(file).and_then(|mut f| f.read_exact(&mut start)).is_ok() && start == *b"\x7fELF"
+}
+
 /// An AppImage starts with settings that only suit its own libraries. Its
 /// AppRun keeps the earlier values in `MOMW_WAS_...`, empty if there was none.
 /// Returns what to change for other programs.
@@ -249,6 +292,31 @@ mod tests {
         assert!(c.contains(&("PATH".into(), Some("/bin".into()))));
         assert!(c.contains(&("GTK_PATH".into(), None)));
         assert!(c.contains(&("MOMW_WAS_PATH".into(), None)) && c.contains(&("APPIMAGE".into(), None)));
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn openmw_without_start_scripts_finds_its_libraries() {
+        let dir = std::env::temp_dir().join(format!("momw lib {}", crate::instance::new_id()));
+        std::fs::create_dir_all(dir.join("lib")).unwrap();
+        let (elf, script) = (dir.join("elf"), dir.join("script"));
+        std::fs::write(&elf, b"\x7fELF...").unwrap();
+        std::fs::write(&script, "#!/bin/sh\n").unwrap();
+        let path = |program: &std::path::PathBuf, before: &str| {
+            let mut cmd = Command::new("x");
+            cmd.env("LD_LIBRARY_PATH", before);
+            find_own_libraries(&mut cmd, &dir, &[dir.join("missing"), program.clone()]);
+            let v = cmd.get_envs().next().unwrap().1.unwrap().to_string_lossy().into_owned();
+            v
+        };
+        let lib = dir.join("lib").to_string_lossy().into_owned();
+        assert_eq!(path(&elf, "/a:/b"), "/a:/b", "no libraries there");
+        std::fs::write(dir.join("lib/libboost_program_options.so.1.83.0"), "").unwrap();
+        assert_eq!(path(&elf, "/a:/b"), format!("{lib}:/a:/b"));
+        // An empty part would mean the current folder.
+        assert_eq!(path(&elf, ""), lib);
+        assert_eq!(path(&script, "/a"), "/a", "the script sets its own");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A Python program that saves when asked to stop, like umo, also while it

@@ -244,6 +244,13 @@ fn says_what_a_tool_said() {
     ]);
     let d = Done { code: Some(1), stopped: false, log: quiet };
     assert_eq!(explain(&d), "Lumenaire failed. The messages are below.");
+    let library = log(&[
+        "2026/12/13 10:00:00 Running: OpenMW INI Importer",
+        "/g/OpenMW/openmw-iniimporter: error while loading shared libraries: libboost_program_options.so.1.83.0: cannot open shared object file: No such file or directory",
+        "2026/12/13 10:00:00 There was an error running OpenMW INI Importer",
+    ]);
+    let e = explain(&Done { code: Some(1), stopped: false, log: library });
+    assert!(e.contains("libboost_program_options.so.1.83.0") && e.contains("openmw.org"), "{e}");
     let missing = log(&[
         "x",
         "lumenaire: active plugin \"Gone.esp\" was not found in OpenMW data directories",

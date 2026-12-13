@@ -89,6 +89,8 @@ fn command(inst: &Instance) -> Result<Command, String> {
     }
     let mut cmd = process::command(&exe);
     cmd.current_dir(inst.paths().openmw);
+    #[cfg(target_os = "linux")]
+    process::find_own_libraries(&mut cmd, &inst.paths().openmw, &[exe]);
     cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     Ok(cmd)
 }

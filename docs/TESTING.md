@@ -135,6 +135,8 @@ A user confirmed that all features up to 0.11.2 work in the real app, including 
 - Shared downloads (experimental, 0.11.1): sharing existing downloads, taking files from the shared folder during Install, and deleting unused ones.
 - The Install screen shows its steps at once, and "Count finished downloads" only once a list has started downloading (0.11.2).
 
+A user confirmed on a live Bazzite system, an immutable Linux distro, that 0.11.5 fixes this error while configuring: "openmw-iniimporter: error while loading shared libraries: libboost_program_options.so.1.83.0". Linux copies of OpenMW that have the programs but not the start scripts now find the libraries in their own `lib` folder. Claude got the same error in WSL with OpenMW 0.51.0 and its start scripts taken out; with the change, the INI importer and the navmesh tool ran to the end.
+
 ## Updating this app
 
 shadowtheimpure tested these in the real app on Windows and Linux:
