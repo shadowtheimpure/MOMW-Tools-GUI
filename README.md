@@ -63,7 +63,7 @@ Version 0.10.2 and newer offer a new version when the app opens. You can also ch
 - See how many mods are downloaded out of the total.
 - See the speed of each file, and the total speed, in MB/s.
 - Stop and continue, or close the app during a download and continue later.
-- Import a setup you started with the MOMW tools themselves, so you don't start over. See [Importing an existing setup](#importing-an-existing-setup).
+- Import a setup you started with the MOMW tools themselves, so you don't start over. The [importing guide](docs/IMPORTING.md) shows how, step by step, with pictures.
 
 ### Configuring and playing
 
@@ -97,44 +97,6 @@ The [customizing guide](docs/CUSTOMIZING.md) explains how to do this, step by st
 - Be told about new versions of this app, and update it from inside the app.
 - Read the built-in help without the internet.
 - Errors say what to do, and can be copied for a bug report with personal details taken out.
-
-## Importing an existing setup
-
-If you started installing a mod list with the MOMW tools themselves (umo), the app can copy what is finished into a new list, so you don't start over. It doesn't matter how far you got. Your original folders aren't changed.
-
-### Before you start
-
-- Close umo. The app can't read its records while it runs.
-- Make sure there is enough free space. The finished mods are copied, so they take their space a second time until you delete the old setup. Downloads take no extra space if the new list is on the same drive.
-- Know where your two umo folders are:
-  - **The mods folder** you gave umo when you set it up. It has a folder inside with the mod list's name, such as `total-overhaul`.
-  - **umo's cache folder**, with its records (`cache.db`) and downloads (`archive-cache`). If it is in the usual place, the app fills it in:
-
-    | System | Usual place |
-    | --- | --- |
-    | Windows | `%LOCALAPPDATA%\umomwd\umomwd\Cache` |
-    | Linux | `~/.cache/umomwd` |
-    | macOS | `~/Library/Caches/umomwd` |
-
-### Import it
-
-1. In the app, create a new list for the **same mod list**, Standard or Portable. Don't install anything in it yet.
-2. On the **Install** screen, choose the new list and open **Import an existing setup**.
-3. Next to **Mods folder**, click **Choose…** and select your umo mods folder. Do the same for **umo's cache folder** if it isn't filled in, or isn't the right one.
-4. Click **See what can be imported**. It shows the finished mods, the mods that will be installed again, the downloads and the space needed. Nothing is copied yet.
-5. Click **Import**. You can stop it. To continue, import from the same folders again.
-6. Click **Get details**, then **Install or continue**. Only what is missing or has changed is installed.
-7. Go on with **Configure** and **Check and play** as usual.
-
-Keep the old setup until the new list works. Then you can delete the old folders yourself.
-
-### Good to know
-
-- umo's records are needed to keep the mods. Without `cache.db`, only the downloads can be imported, and the mods are unpacked again.
-- umo saves its records when it ends normally or is stopped with Ctrl+C. If it crashed or was closed another way, some finished mods may be installed again.
-- If the mod list was updated on the website since then, the mods that changed are installed again.
-- Settings, saved games and `momw-customizations.toml` aren't imported. Neither is your Nexus key: sign in on the Nexus account screen.
-- You can only import into a list that has no mods yet.
 
 ## Shared downloads (experimental)
 
