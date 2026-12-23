@@ -9,7 +9,7 @@ The pictures use an example list. Red boxes show what to look at.
 ## Contents
 
 - [Before you start](#before-you-start)
-- [1. Create a new list](#1-create-a-new-list)
+- [1. Do the first five steps in the app](#1-do-the-first-five-steps-in-the-app)
 - [2. Choose your umo folders](#2-choose-your-umo-folders)
 - [3. See what can be imported](#3-see-what-can-be-imported)
 - [4. Import](#4-import)
@@ -19,6 +19,7 @@ The pictures use an example list. Red boxes show what to look at.
 
 ## Before you start
 
+- Install this app, if you haven't: see [Installing](../README.md#installing).
 - Close umo. The app can't read its records while it runs.
 - Make sure there is enough free space. The finished mods are copied, so they take their space a second time until you delete the old setup. Downloads usually take no extra space if the new list is on the same drive.
 - Know where your two umo folders are:
@@ -31,9 +32,21 @@ The pictures use an example list. Red boxes show what to look at.
     | Linux | `~/.cache/umomwd` |
     | macOS | `~/Library/Caches/umomwd` |
 
-## 1. Create a new list
+## 1. Do the first five steps in the app
 
-Create a list for the **same mod list** as your old setup, starting on the **Choose a mod list** screen. It can be Standard or Portable. Don't install anything in it yet: you can only import into a list that has no mods.
+You import on the **Install** screen, which is step 6 in the menu. It opens once these five steps are done:
+
+| Step in the menu | What to do |
+|---|---|
+| 1. **Tools Pack** | Add the MOMW Tools Pack. You can use the one you already have: click **Use your folder where it is…** and select its folder. The app doesn't change it. |
+| 2. **Nexus account** | Sign in to Nexus Mods. Do this even if umo was already signed in, because the app doesn't use umo's key. |
+| 3. **Choose a mod list** | Choose the **same mod list** as your old setup. Then choose Standard or Portable, and a new folder for it. Don't choose your old umo folder. |
+| 4. **Locations** | Choose your Morrowind and your OpenMW. You can use the ones from your old setup. |
+| 5. **Review and create** | Check your choices and click **Create**. No mods are downloaded yet. |
+
+Steps 1, 2 and 4 are already done if you have used the app before. You still need to create a new list, because you can only import into a list that has no mods.
+
+**You are ready to import when** the new list is chosen on the **Install** screen and **Import an existing setup** is shown below it. Don't click **Get details**, **Install or continue** or **Set up everything** yet: import first.
 
 ## 2. Choose your umo folders
 
@@ -95,6 +108,10 @@ When the new list works, you can delete the old folders yourself.
 **No umo records were found.** Check that you chose the right cache folder: it has a `cache.db` file in it. Without umo's records, the mods can't be kept, because umo would delete them and unpack them again. The downloads can still be imported.
 
 **"has no folder named …"**: the new list is for another mod list than your old setup, or you chose the wrong mods folder. Choose the folder that has the mod list's own folder in it.
+
+**Install can't be opened in the menu.** Point at it to see which step is missing. See [the first five steps](#1-do-the-first-five-steps-in-the-app).
+
+**"Import an existing setup" isn't shown.** The chosen list already has all its mods. Choose the new list at the top of the Install screen, or create one.
 
 **"This mod list already has mods"**: create a new list and import into that one.
 
