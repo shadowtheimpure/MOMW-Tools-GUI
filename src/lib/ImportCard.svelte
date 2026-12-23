@@ -18,6 +18,8 @@
   let mods = $state(before?.mods ?? "");
   let cache = $state(before?.cache ?? "");
   let found = $state<ImportFound | null>(null);
+  // Bound, because Svelte would otherwise close the card when it changes.
+  let opened = $state(!!before);
   let looking = $state(false);
   let starting = $state(false);
   let error = $state("");
@@ -66,7 +68,7 @@
   }
 </script>
 
-<details class="card" open={!!before}>
+<details class="card" bind:open={opened}>
   <summary>Import an existing setup</summary>
   <p>
     If you started installing this mod list with the MOMW tools themselves, the app can copy your finished mods and
