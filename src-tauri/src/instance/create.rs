@@ -27,7 +27,7 @@ use crate::locations::morrowind::{find_entry, Morrowind};
 
 pub const CANCELLED: &str = "Stopped. You can continue later, or delete the unfinished folder.";
 /// Room kept free on the drive.
-const SPARE_BYTES: u64 = 512 * 1024 * 1024;
+pub(crate) const SPARE_BYTES: u64 = 512 * 1024 * 1024;
 /// Longest path inside `mods` seen in a real list (191), rounded up.
 pub(super) const LONGEST_MOD_PATH: usize = 200;
 /// Unknown folders larger than this aren't ticked for the user.
@@ -121,17 +121,18 @@ pub struct CopyProgress {
 }
 
 /// One file to copy: where from, and where to inside the instance.
-struct Item {
-    from: PathBuf,
-    to: PathBuf,
-    bytes: u64,
+#[derive(Debug, Clone)]
+pub(crate) struct Item {
+    pub from: PathBuf,
+    pub to: PathBuf,
+    pub bytes: u64,
     /// Made as a link to this, instead of copying a file. macOS apps need
     /// the links inside them.
     link: Option<PathBuf>,
 }
 
 impl Item {
-    fn file(from: PathBuf, to: PathBuf, bytes: u64) -> Item {
+    pub fn file(from: PathBuf, to: PathBuf, bytes: u64) -> Item {
         Item { from, to, bytes, link: None }
     }
 
@@ -154,13 +155,13 @@ impl Item {
     }
 }
 
-fn done_bytes(items: &[Item], root: &Path) -> u64 {
+pub(crate) fn done_bytes(items: &[Item], root: &Path) -> u64 {
     items.iter().filter(|i| i.done(root)).map(|i| i.bytes).sum()
 }
 
 /// Links to a file inside `within` become that file, or with `keep_links`
 /// stay links to anything inside it. Others are only counted.
-fn walk(
+pub(crate) fn walk(
     dir: &Path,
     to: &Path,
     within: Option<&Path>,
@@ -789,7 +790,7 @@ fn extract_engine(
     Ok(())
 }
 
-fn copy_all(
+pub(crate) fn copy_all(
     items: &[Item],
     already_done: u64,
     total_bytes: u64,

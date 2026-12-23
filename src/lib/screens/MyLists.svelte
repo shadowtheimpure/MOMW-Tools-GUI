@@ -94,7 +94,7 @@
 
   function status(i: ListedInstance): string {
     if (playingHere(i.id)) return "The game is running";
-    if (jobHere(i.id)) return job?.kind === "configure" ? "Configuring now" : "Installing now";
+    if (jobHere(i.id)) return job?.kind === "configure" ? "Configuring now" : job?.kind === "import" ? "Importing now" : "Installing now";
     if (i.next === "install") return "Mods not fully installed";
     if (i.next === "play") return "Ready to play";
     return i.mode === "standard" ? "OpenMW isn't set up for this list right now" : "Not configured yet";

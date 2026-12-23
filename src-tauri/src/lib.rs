@@ -8,6 +8,7 @@ mod commands;
 mod configure;
 mod domain;
 mod downloads;
+mod import;
 mod install;
 mod instance;
 mod lists;
@@ -124,6 +125,9 @@ pub fn run() {
             commands::count_mods,
             commands::plan_standard,
             commands::create_standard,
+            commands::find_umo_cache,
+            commands::inspect_import,
+            commands::start_import,
             commands::get_install,
             commands::start_install,
             commands::stop_install,

@@ -387,7 +387,7 @@ export interface InstallSnapshot {
   running: boolean;
   stopping: boolean;
   instance: string;
-  kind: "details" | "install" | "configure" | "cleanup" | null;
+  kind: "details" | "install" | "configure" | "cleanup" | "import" | null;
   preparing: string | null;
   progress: { phase: string; done: number; total: number };
   mods: ModRow[];
@@ -396,7 +396,23 @@ export interface InstallSnapshot {
   downloads: Downloads | null;
   log: string[];
   report: CheckReport | null;
+  /** Import only. */
+  copy: { doneBytes: number; totalBytes: number; currentFile: string } | null;
   outcome: { ok: boolean; message: string; details: string } | null;
+}
+
+/** What an import from a setup made with umo would bring. */
+export interface ImportFound {
+  mods: number;
+  modsBytes: number;
+  unfinished: number;
+  hasRecords: boolean;
+  downloads: number;
+  downloadsBytes: number;
+  doneBytes: number;
+  needBytes: number;
+  freeBytes: number;
+  problem: string | null;
 }
 
 export interface ModList {
@@ -454,6 +470,11 @@ export const api = {
   /** `confirmed`: the user accepted the warning about saved games. */
   startInstall: (id: string, kind: "details" | "install", confirmed: boolean) =>
     invoke<void>("start_install", { id, kind, confirmed }),
+  findUmoCache: () => invoke<string | null>("find_umo_cache"),
+  inspectImport: (id: string, mods: string | null, cache: string | null) =>
+    invoke<ImportFound>("inspect_import", { id, mods, cache }),
+  startImport: (id: string, mods: string | null, cache: string | null) =>
+    invoke<void>("start_import", { id, mods, cache }),
   validate: (id: string) => invoke<Found>("validate_instance", { id }),
   getOwn: (id: string) => invoke<OwnMod[]>("get_own", { id }),
   addOwn: (id: string, path: string, confirmed: boolean) => invoke<OwnMod>("add_own", { id, path, confirmed }),

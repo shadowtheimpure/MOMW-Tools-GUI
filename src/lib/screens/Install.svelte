@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import ErrorBox from "../ErrorBox.svelte";
   import { hasUpdate, updates } from "../updates.svelte";
+  import ImportCard from "../ImportCard.svelte";
   import OneButton from "../OneButton.svelte";
   import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
   import {
@@ -40,7 +41,7 @@
 
   let running = $derived(!!snap?.running);
   // Results belong to one mod list; don't show them for another.
-  let mine = $derived(snap && snap.instance === chosen && (snap.kind === "details" || snap.kind === "install") ? snap : null);
+  let mine = $derived(snap && snap.instance === chosen && ["details", "install", "import"].includes(snap.kind ?? "") ? snap : null);
   let tracked = $derived(
     mine?.kind === "install" && mine.downloads ? mine.downloads : idle?.id === chosen && !running ? idle.found : null,
   );
@@ -219,6 +220,9 @@
           first, then install, then run Configure.
         </div>
       {/if}
+      {#if !current.installedVersion && current.next === "install" && !(mine?.kind === "import" && mine.outcome?.ok)}
+        {#key current.id}<ImportCard list={current} />{/key}
+      {/if}
       {#if ready && !current.installedVersion && current.next === "install"}
         {#key current.id}<OneButton list={current} />{/key}
         <p class="muted">Or do it step by step:</p>
@@ -290,6 +294,10 @@
           {mine.stopping ? "Stopping…" : "Stop"}
         </button>
       </div>
+      {#if mine.copy?.totalBytes}
+        <div class="progress"><div style="width: {Math.min(100, (mine.copy.doneBytes / mine.copy.totalBytes) * 100)}%"></div></div>
+        <span class="muted small">{formatBytes(mine.copy.doneBytes)} of {formatBytes(mine.copy.totalBytes)}</span>
+      {/if}
       {#if mine.progress.total}
         <div class="progress"><div style="width: {pct}%"></div></div>
         <span class="muted small">

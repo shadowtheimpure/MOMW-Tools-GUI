@@ -84,7 +84,7 @@ impl InstancePaths {
         v
     }
 
-    fn under(&self, root: &Path) -> InstancePaths {
+    pub(crate) fn under(&self, root: &Path) -> InstancePaths {
         // Pushing part by part gives the right separators on every OS.
         let j = |p: &PathBuf| p.components().fold(root.to_path_buf(), |acc, c| acc.join(c));
         InstancePaths {

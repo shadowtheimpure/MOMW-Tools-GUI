@@ -70,7 +70,7 @@ pub(crate) fn facts(p: &Path) -> Option<Facts> {
 }
 
 /// Where an archive of a list's cache goes in `root` (a cache or the shared folder).
-fn place(root: &Path, a: &Archive) -> PathBuf {
+pub(crate) fn place(root: &Path, a: &Archive) -> PathBuf {
     root.join(DIR).join(&a.folder).join(a.path.file_name().unwrap_or_default())
 }
 

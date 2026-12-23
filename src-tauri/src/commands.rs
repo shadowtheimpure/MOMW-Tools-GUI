@@ -17,6 +17,7 @@ use crate::domain::engine_rules::{download_steps, OPENMW_DOWNLOADS};
 use crate::domain::platform::ToolRole;
 use crate::domain::platform::{Os, DOWNLOAD_PAGE};
 use crate::downloads::{self, Deleted, Records, Storage, Which};
+use crate::import;
 use crate::install::{self, Jobs, Kind, Outcome, Snapshot};
 use crate::instance::check::{check_any, CheckReport};
 use crate::instance::create::{self, EngineChoice, EngineSource, Plan};
@@ -1539,6 +1540,9 @@ fn install(
     }
     jobs.update(|s| s.preparing = None);
     let skip = skip_plan(&inst)?;
+    if kind == Kind::Install {
+        import::clear_unfinished(&inst, &umo);
+    }
     let req = install::Request {
         kind,
         umo: &umo,
@@ -1571,6 +1575,89 @@ fn install(
         }
     }
     result
+}
+
+/// Where umo usually keeps its records and downloads, if they are there.
+#[tauri::command]
+pub fn find_umo_cache(app: AppHandle, packs: State<'_, PackStore>) -> Option<String> {
+    let windows = packs.platform.os == Os::Windows;
+    let base = if windows { app.path().local_data_dir() } else { app.path().cache_dir() };
+    import::usual_cache(&base.ok()?, windows).map(|p| p.to_string_lossy().into_owned())
+}
+
+/// What could be imported from a setup made with umo. Changes nothing.
+#[tauri::command]
+pub async fn inspect_import(
+    jobs: State<'_, Jobs>,
+    instances: State<'_, Instances>,
+    packs: State<'_, PackStore>,
+    id: String,
+    mods: Option<PathBuf>,
+    cache: Option<PathBuf>,
+) -> Result<import::Found, String> {
+    if jobs.is_running() {
+        return Err("Something is already running. Wait for it to finish.".into());
+    }
+    let (i, packs) = (instances.inner().clone(), packs.inner().clone());
+    blocking(move || {
+        let inst = open_instance(&i, &id)?;
+        let umo = instance_umo(&inst, &packs);
+        import::inspect(&inst, &umo, mods.as_deref(), cache.as_deref(), &same_drive)
+    })
+    .await
+}
+
+/// Starts an import and returns at once. Emits `install-progress` events.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub fn start_import(
+    app: AppHandle,
+    games: State<'_, Games>,
+    jobs: State<'_, Jobs>,
+    instances: State<'_, Instances>,
+    packs: State<'_, PackStore>,
+    id: String,
+    mods: Option<PathBuf>,
+    cache: Option<PathBuf>,
+) -> Result<(), String> {
+    games.refuse_if_running(&id)?;
+    let (jobs, instances, packs) = (jobs.inner().clone(), instances.inner().clone(), packs.inner().clone());
+    let running = jobs.start(&id, Kind::Import)?;
+    jobs.update(|s| s.preparing = Some("Looking at your setup…".into()));
+    let _ = app.emit("install-progress", jobs.snapshot());
+    tauri::async_runtime::spawn_blocking(move || {
+        let result = open_instance(&instances, &id).and_then(|inst| {
+            let umo = instance_umo(&inst, &packs);
+            let mut last: Option<std::time::Instant> = None;
+            import::run(&inst, &umo, mods.as_deref(), cache.as_deref(), jobs.stop_flag(), &mut |p| {
+                jobs.update(|s| {
+                    s.preparing = Some("Copying your setup…".into());
+                    s.copy = Some(p);
+                });
+                if last.is_none_or(|t| t.elapsed().as_millis() >= 300) {
+                    last = Some(std::time::Instant::now());
+                    let _ = app.emit("install-progress", jobs.snapshot());
+                }
+            })
+        });
+        let (ok, message) = match result {
+            Ok(f) => (true, import_message(&f)),
+            Err(e) => (false, e),
+        };
+        jobs.update(|s| s.outcome = Some(Outcome { ok, message, details: String::new() }));
+        drop(running);
+        let _ = app.emit("install-progress", jobs.snapshot());
+    });
+    Ok(())
+}
+
+fn import_message(f: &import::Found) -> String {
+    let count = |n: usize, one: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") };
+    format!(
+        "Imported {} and {}. Your original folders weren't changed. Next, get the list's details, then install what is left.",
+        count(f.mods, "finished mod"),
+        count(f.downloads, "download")
+    )
 }
 
 /// The shared downloads folder, if this list uses it.

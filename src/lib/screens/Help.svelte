@@ -225,6 +225,11 @@
       <p>Open My mod lists and continue. On the Install screen, click Install or continue.</p>
     </details>
     <details class="card">
+      <summary>I already started with the MOMW tools themselves</summary>
+      <p>Create a new list here for the same mod list. On the Install screen, open Import an existing setup and choose the folder where umo put its mods, and umo's cache folder. The app copies the finished mods and downloads, so there must be room for the mods a second time.</p>
+      <p>Then click Get details, and Install or continue for what is left. When the new list works, you can delete the old folders yourself.</p>
+    </details>
+    <details class="card">
       <summary>A setup wasn't finished</summary>
       <p>My mod lists shows it. Continue it there. Files that are complete are kept.</p>
     </details>

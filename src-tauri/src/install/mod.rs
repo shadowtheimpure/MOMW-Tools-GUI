@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::umo_progress::{download_bytes, is_nexus_page, parse_nexus_page, ModRow, Progress};
 use crate::instance::check::CheckReport;
+use crate::instance::create::CopyProgress;
 use crate::instance::{update, Instance};
 use crate::nexus::key::ApiKey;
 use crate::nxm;
@@ -35,6 +36,8 @@ pub enum Kind {
     Configure,
     /// Delete downloads (see `downloads`).
     Cleanup,
+    /// Copy a setup made with umo (see `import`).
+    Import,
 }
 
 /// umo's own estimate.
@@ -81,6 +84,8 @@ pub struct Snapshot {
     /// Configure only: what the configurator said, and how the check went.
     pub log: Vec<String>,
     pub report: Option<CheckReport>,
+    /// Import only.
+    pub copy: Option<CopyProgress>,
     pub outcome: Option<Outcome>,
 }
 
@@ -276,7 +281,7 @@ pub fn run_for(
         match req.kind {
             Kind::Details => update::note_details(inst, version)?,
             Kind::Install => update::note_installed(inst)?,
-            Kind::Configure | Kind::Cleanup => {}
+            Kind::Configure | Kind::Cleanup | Kind::Import => {}
         }
     }
     result
@@ -289,7 +294,7 @@ pub fn run(
     open_page: &mut dyn FnMut(&str),
 ) -> Result<Outcome, String> {
     let args: Vec<&str> = match req.kind {
-        Kind::Configure | Kind::Cleanup => return Err("umo doesn't do this.".into()),
+        Kind::Configure | Kind::Cleanup | Kind::Import => return Err("umo doesn't do this.".into()),
         // Verbose goes to stderr: each mod's error, for the details.
         Kind::Details => vec!["sync", req.mod_list, "--verbose"],
         Kind::Install => {

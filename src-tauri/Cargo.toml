@@ -1,6 +1,6 @@
 [package]
 name = "momw-tools-gui"
-version = "0.11.5"
+version = "0.12.0"
 description = "A cross-platform GUI for installing Modding-OpenMW.com mod lists with the MOMW Tools Pack"
 license = "MIT"
 edition = "2021"
@@ -30,6 +30,7 @@ sha2 = "0.10"
 toml = "1"
 tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 keyring = { version = "3", features = ["windows-native", "apple-native", "async-secret-service", "async-io", "crypto-rust"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 
 # Launch Services, for Nexus links on macOS.
 [target.'cfg(target_os = "macos")'.dependencies]
