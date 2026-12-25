@@ -2329,12 +2329,13 @@ dependencies = [
 
 [[package]]
 name = "momw-tools-gui"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "core-foundation 0.10.1",
  "flate2",
  "fs4",
  "keyring",
+ "libc",
  "rusqlite",
  "serde",
  "serde_json",

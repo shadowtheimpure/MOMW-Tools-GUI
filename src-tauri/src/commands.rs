@@ -34,6 +34,7 @@ use crate::nexus::{self, Nexus};
 use crate::own::{self, OwnMod};
 use crate::pack::{self, smoke, FoundArchive, InspectResult, InstalledPack, PackStore};
 use crate::play::{self, launcher, Games};
+use crate::runnable;
 use crate::settings::{self, Settings};
 use crate::skip;
 use crate::tracker::{Summary, Tracker};
@@ -842,6 +843,7 @@ pub async fn validate_instance(
         if check_any(&inst)?.inactive {
             return Err("OpenMW isn't set up for this mod list now. Run Configure first.".into());
         }
+        runnable::tools(&inst, &packs.platform, packs.current().as_ref())?;
         let pack = packs.current().map(|p| p.dir).unwrap_or_default();
         validate::run(&inst, &inst.tool(&packs.platform, &pack, ToolRole::Validator))
     })
@@ -1263,6 +1265,7 @@ pub async fn start_play(
         if !anyway && !report.ok() {
             return Err("The check found problems. Fix them first, or choose to play anyway.".into());
         }
+        runnable::engine(&inst)?;
         let _ = launcher::write(&inst);
         let dirs = openmw_dirs(&app, os)?;
         games.start(&id)?;
@@ -1365,6 +1368,7 @@ pub fn start_configure(
             jobs.update(|s| s.preparing = None);
             let none = PathBuf::new();
             let pack_dir = pack.as_ref().unwrap_or(&none);
+            runnable::tools(&inst, &packs.platform, packs.current().as_ref())?;
             let skip = skip_plan(&inst)?;
             let req = configure::Request {
                 inst: &inst,
@@ -1520,6 +1524,7 @@ fn install(
     if !inst.tool(&packs.platform, pack, ToolRole::Umo).is_file() {
         return Err("The modding tools are missing. Add the Tools Pack again.".into());
     }
+    runnable::tools(&inst, &packs.platform, packs.current().as_ref())?;
     if jobs.stop_flag().load(Ordering::SeqCst) {
         return Err("Stopped.".into());
     }
