@@ -35,6 +35,7 @@ use crate::own::{self, OwnMod};
 use crate::pack::{self, smoke, FoundArchive, InspectResult, InstalledPack, PackStore};
 use crate::play::{self, launcher, Games};
 use crate::runnable;
+use crate::saved;
 use crate::settings::{self, Settings};
 use crate::skip;
 use crate::tracker::{Summary, Tracker};
@@ -639,19 +640,29 @@ pub struct UpdateInfo {
     pub id: String,
     pub status: update::Status,
     pub latest: String,
+    /// Configure can keep using the installed version.
+    pub saved: bool,
 }
 
-/// Asks the site for its version and compares. Changes nothing.
+/// Asks the site for its version and compares. Lists that are up to date but have no
+/// saved copy of their settings yet get one, while the site still has that version.
 #[tauri::command]
-pub async fn check_updates(instances: State<'_, Instances>) -> Result<Vec<UpdateInfo>, String> {
-    let i = instances.inner().clone();
+pub async fn check_updates(
+    jobs: State<'_, Jobs>,
+    instances: State<'_, Instances>,
+) -> Result<Vec<UpdateInfo>, String> {
+    let (jobs, i) = (jobs.inner().clone(), instances.inner().clone());
     blocking(move || {
         let (latest, lists) = lists::latest()?;
         let found = i.store.list().into_iter().filter(|l| l.problem.is_none()).filter_map(|l| {
             let inst = l.instance?;
             let on_site = lists.iter().any(|m| m.slug == inst.record.mod_list);
             let status = update::status(&inst, &l.installed_version?, &latest, on_site);
-            Some(UpdateInfo { id: l.id, status, latest: latest.clone() })
+            let mut saved = saved::for_configure(&inst).is_some();
+            if !saved && status == update::Status::Current && !jobs.is_running() {
+                saved = saved::catch_up(&inst).is_some();
+            }
+            Some(UpdateInfo { id: l.id, status, latest: latest.clone(), saved })
         });
         Ok(found.collect())
     })
@@ -682,14 +693,21 @@ pub struct PluginChoice {
     pub needs: Vec<String>,
 }
 
-/// The user's changes to the list. `None` if there are none.
+/// The user's changes to the list, for Install. `None` if there are none.
 fn skip_plan(inst: &Instance) -> Result<Option<skip::Plan>, String> {
+    skip_plan_with(inst, || saved::mods(inst))
+}
+
+fn skip_plan_with(
+    inst: &Instance,
+    mods: impl FnOnce() -> Result<Vec<lists::ListMod>, String>,
+) -> Result<Option<skip::Plan>, String> {
     let off = skip::load(inst);
     let own = own::load(inst)?;
     if off.is_empty() && own.is_empty() {
         return Ok(None);
     }
-    Ok(Some(skip::Plan { mods: lists::mods(&inst.record.mod_list)?, off, own }))
+    Ok(Some(skip::Plan { mods: mods()?, off, own }))
 }
 
 /// A list's mods and their plugins, and which ones the user turned off.
@@ -698,8 +716,7 @@ pub async fn get_mods(instances: State<'_, Instances>, id: String) -> Result<Vec
     let i = instances.inner().clone();
     blocking(move || {
         let inst = open_instance(&i, &id)?;
-        let plan =
-            skip::Plan { mods: lists::mods(&inst.record.mod_list)?, off: skip::load(&inst), own: vec![] };
+        let plan = skip::Plan { mods: saved::mods(&inst)?, off: skip::load(&inst), own: vec![] };
         let list = inst.paths().mods.join(&inst.record.mod_list);
         let plugin = |m: &lists::ListMod, file: &String| {
             let at =
@@ -743,7 +760,7 @@ pub async fn save_mods(
         }
         let _running = jobs.start(&id, Kind::Cleanup)?;
         // The screen doesn't show these, so they aren't being turned on.
-        skip::forget_gone(&inst, &lists::mods(&inst.record.mod_list)?)?;
+        skip::forget_gone(&inst, &saved::mods(&inst)?)?;
         skip::save(&inst, &off.into_iter().collect())
     })
     .await
@@ -956,8 +973,8 @@ pub async fn delete_unused_shared(jobs: State<'_, Jobs>) -> Result<Deleted, Stri
 }
 
 /// Real mod names by umo's names. Empty if the site can't be reached.
-fn mod_names(list: &str) -> std::collections::HashMap<String, String> {
-    let mods = lists::mods(list).unwrap_or_default();
+fn mod_names(inst: &Instance) -> std::collections::HashMap<String, String> {
+    let mods = saved::mods(inst).unwrap_or_default();
     mods.into_iter().map(|m| (crate::skip::sanitize(&m.name), m.name)).collect()
 }
 
@@ -978,7 +995,7 @@ pub async fn get_downloads(
         let inst = open_instance(&i, &id)?;
         let list = &inst.record.mod_list;
         let off = skip_plan(&inst)?.map(|p| p.umo_names()).unwrap_or_default();
-        let t = Tracker::ask(&instance_umo(&inst, &packs), list, mod_names(list), &off);
+        let t = Tracker::ask(&instance_umo(&inst, &packs), list, mod_names(&inst), &off);
         Ok(t.map(|t| t.summary()))
     })
     .await
@@ -1201,6 +1218,8 @@ pub struct ConfigureState {
     pub launcher: Option<PathBuf>,
     /// MOMW Configurator's customization files that Configure also applies.
     pub customizations: Vec<configure::custom::CustomFile>,
+    /// The version Configure uses. `None`: the newest one.
+    pub list_version: Option<String>,
 }
 
 fn configure_state(inst: &Instance) -> ConfigureState {
@@ -1213,6 +1232,7 @@ fn configure_state(inst: &Instance) -> ConfigureState {
         backups: backup::list(inst),
         launcher: launcher::write(inst).ok().flatten(),
         customizations: configure::custom::check(inst),
+        list_version: saved::for_configure(inst).map(|s| s.version),
     }
 }
 
@@ -1369,22 +1389,29 @@ pub fn start_configure(
             let none = PathBuf::new();
             let pack_dir = pack.as_ref().unwrap_or(&none);
             runnable::tools(&inst, &packs.platform, packs.current().as_ref())?;
-            let skip = skip_plan(&inst)?;
+            // The list as it was for the mods that are there.
+            let saved = saved::for_configure(&inst).or_else(|| saved::catch_up(&inst));
+            let skip = skip_plan_with(&inst, || match &saved {
+                Some(s) => s.mods(),
+                None => lists::mods(&inst.record.mod_list),
+            })?;
             let req = configure::Request {
                 inst: &inst,
                 platform: &packs.platform,
                 pack_dir,
                 navmesh,
                 skip: skip.as_ref(),
+                saved: saved.as_ref(),
             };
             let mut out = configure::run(&jobs, &req, &mut changed)?;
-            // The configurator always uses the newest version of the list.
+            // Without a saved copy, the newest version of the list was used.
             // Not after Stop: there is nothing to explain.
             let stopped = jobs.stop_flag().load(Ordering::SeqCst);
-            if let Some(have) = update::installed(&inst).filter(|_| !out.ok && !stopped) {
+            let newest = saved.is_none() && !out.ok && !stopped;
+            if let Some(have) = update::installed(&inst).filter(|_| newest) {
                 let latest = lists::latest().map(|(v, _)| v).unwrap_or_default();
                 if update::status(&inst, &have, &latest, true) == update::Status::Available {
-                    out.message += "\nThis mod list has a newer version, and Configure always uses the newest. On the Install screen, choose Get details and then Install. Then run Configure again.";
+                    out.message += "\nThis mod list has a newer version, and the app has no saved copy of the one you installed, so Configure used the newest. On the Install screen, choose Get details and then Install. Then run Configure again.";
                 }
             }
             Ok(out)
@@ -1515,7 +1542,10 @@ fn install(
     let account = nexus.status(false);
     let account = account.account.ok_or(account.problem.unwrap_or("Sign in again.".into()))?;
     let names = match (kind, account.premium) {
-        (Kind::Install, false) => lists::nexus_names(&list),
+        (Kind::Install, false) => match saved::for_install(&inst) {
+            Some(s) => lists::parse_names(&s.mods),
+            None => lists::nexus_names(&list),
+        },
         _ => Default::default(),
     };
     let none = PathBuf::new();
@@ -1528,7 +1558,7 @@ fn install(
     if jobs.stop_flag().load(Ordering::SeqCst) {
         return Err("Stopped.".into());
     }
-    let mod_names = if kind == Kind::Install { mod_names(&list) } else { Default::default() };
+    let mod_names = if kind == Kind::Install { mod_names(&inst) } else { Default::default() };
     // An update can change what the saved games need.
     if kind == Kind::Install && update::installed(&inst).is_some() {
         preparing(jobs, "Copying your saved games first…");
@@ -1564,11 +1594,18 @@ fn install(
         check_space(&inst, &req)?;
     }
     // Before umo, so a version that appears meanwhile isn't missed.
-    let version = match kind {
-        Kind::Details => lists::latest().ok().map(|(v, _)| v),
-        _ => None,
-    };
+    let details = kind == Kind::Details;
+    let copy = if details && saved::can_save(&inst) { lists::fetch(&list).ok() } else { None };
+    let site = || lists::latest().ok().map(|(v, _)| v);
+    let version = if details { copy.as_ref().map(|c| c.version.clone()).or_else(site) } else { None };
     let mut result = install::run_for(&inst, version, jobs, &req, changed, open);
+    if let (Some(copy), true) = (&copy, result.as_ref().is_ok_and(|o| o.ok)) {
+        // If the site changed meanwhile, umo may have got the newer version.
+        if site().is_some_and(|v| v == copy.version) {
+            // Without it, Configure uses the newest version, as before.
+            let _ = saved::keep_details(&inst, copy);
+        }
+    }
     if umo.holds(&key) {
         return Err("umo saved your Nexus key in this mod list's folder. Don't share the folder, and cancel the key on the Nexus website.".into());
     }

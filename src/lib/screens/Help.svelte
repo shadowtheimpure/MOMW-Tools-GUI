@@ -187,6 +187,17 @@
       <p>It is safest to finish your game before you change a list.</p>
     </div>
     <div class="card">
+      <h2>Staying on an older version of a list</h2>
+      <p>
+        You don't have to update a list. The app saves the list's load order and settings when you get its details, and
+        Configure and Choose mods keep using them until you install a newer version.
+      </p>
+      <p>
+        Lists from before app version 0.12.2 get this copy when you check for list updates or run Configure, if they are
+        still up to date then. Older ones have to be updated once.
+      </p>
+    </div>
+    <div class="card">
       <h2>Copies the app makes</h2>
       <p>
         Before an update or Configure, the app copies the list's saved games. The newest three copies are kept. To put one

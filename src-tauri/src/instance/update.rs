@@ -66,6 +66,20 @@ pub fn installed(inst: &Instance) -> Option<String> {
     }
 }
 
+/// The version of the latest details, if they aren't installed yet.
+pub fn details(inst: &Instance) -> Option<String> {
+    load(inst).details
+}
+
+/// The version that was installed with this app. For older lists, what umo says.
+pub fn base(inst: &Instance) -> Option<String> {
+    load(inst).installed.or_else(|| installed(inst))
+}
+
+pub fn same(a: &str, b: &str) -> bool {
+    a.trim() == b.trim() || compare(a, b) == Some(Ordering::Equal)
+}
+
 /// An install has begun to change mods and isn't complete.
 pub fn is_changing(inst: &Instance) -> bool {
     inst.paths().state.join(CHANGING_FILE).exists()
@@ -110,6 +124,9 @@ pub fn note_installed(inst: &Instance) -> Result<(), String> {
     }
     known.complete = true;
     save(inst, &known)?;
+    if let Some(v) = &known.installed {
+        crate::saved::installed(inst, v);
+    }
     match fs::remove_file(inst.paths().state.join(CHANGING_FILE)) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
         _ => Ok(()),

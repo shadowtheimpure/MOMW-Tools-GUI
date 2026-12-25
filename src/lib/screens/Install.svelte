@@ -218,6 +218,7 @@
         <div class="msg warn">
           Version {updates.found[current.id].latest} is available. You have {current.installedVersion}. Get the details
           first, then install, then run Configure.
+          {#if updates.found[current.id].saved}You can also keep your version: Configure still works with it.{/if}
         </div>
       {/if}
       {#if !current.installedVersion && current.next === "install" && !(mine?.kind === "import" && mine.outcome?.ok)}

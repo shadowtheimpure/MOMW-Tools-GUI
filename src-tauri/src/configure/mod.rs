@@ -22,6 +22,7 @@ use crate::instance::check::{check_any, fix_paths, CheckReport};
 use crate::instance::{write_atomic, Instance, CONFIGURED_FILE};
 use crate::own;
 use crate::process::{self, Tree};
+use crate::saved::{Saved, Server};
 use crate::skip::Plan;
 
 const LOG_LINES: usize = 400;
@@ -40,6 +41,8 @@ pub struct Request<'a> {
     pub navmesh: bool,
     /// Mods to leave out and to add.
     pub skip: Option<&'a Plan>,
+    /// The list as it was for the installed version. `None`: the newest one.
+    pub saved: Option<&'a Saved>,
 }
 
 pub fn run(jobs: &Jobs, req: &Request<'_>, changed: &mut dyn FnMut(Snapshot)) -> Result<Outcome, String> {
@@ -67,7 +70,16 @@ pub fn run(jobs: &Jobs, req: &Request<'_>, changed: &mut dyn FnMut(Snapshot)) ->
         (false, true) => &["--no-gocoverify", "--no-lightfixes"],
         (false, false) => &[],
     };
-    let mut first = follow(jobs, command(req, &toml, &temp, args), changed);
+    // Every run asks for the list, also with `--only-tools`.
+    let server = req.saved.map(Server::start).transpose()?;
+    let command = |extra: &[&str]| {
+        let mut cmd = command(req, &toml, &temp, extra);
+        if let Some(s) = &server {
+            cmd.arg("--momw-url").arg(s.url());
+        }
+        cmd
+    };
+    let mut first = follow(jobs, command(args), changed);
     if let Ok(d) = &first {
         custom::note_log(req.inst, &d.log);
     }
@@ -78,11 +90,10 @@ pub fn run(jobs: &Jobs, req: &Request<'_>, changed: &mut dyn FnMut(Snapshot)) ->
         } else {
             &["--only-tools"]
         };
-        first = change_mods(req.inst, plan)
-            .and_then(|()| follow(jobs, command(req, &toml, &temp, rest), changed));
+        first = change_mods(req.inst, plan).and_then(|()| follow(jobs, command(rest), changed));
     }
     if portable && fine(&first) {
-        first = portable_tools(jobs, req, &toml, &temp, changed);
+        first = portable_tools(jobs, req, &temp, &command, changed);
     }
     if first.as_ref().is_ok_and(|d| d.stopped) {
         clear_locks(req.inst, Duration::ZERO);
@@ -108,7 +119,7 @@ pub fn run(jobs: &Jobs, req: &Request<'_>, changed: &mut dyn FnMut(Snapshot)) ->
         // Before the paths are fixed: the tool needs full ones.
         let args =
             ["--only-tools", "--no-delta-plugin", "--no-gocoverify", "--no-lightfixes", "--run-navmeshtool"];
-        mesh = match follow(jobs, command(req, &toml, &temp, &args), changed) {
+        mesh = match follow(jobs, command(&args), changed) {
             Ok(d) if d.stopped => Some("You stopped the walking paths."),
             Ok(d) if d.code == Some(0) && move_navmesh(req.inst).is_ok() => None,
             _ => Some("The walking paths couldn't be prepared."),
@@ -277,8 +288,8 @@ fn command(req: &Request<'_>, toml: &Path, temp: &Path, extra: &[&str]) -> Comma
 fn portable_tools(
     jobs: &Jobs,
     req: &Request<'_>,
-    toml: &Path,
     temp: &Path,
+    command: &dyn Fn(&[&str]) -> Command,
     changed: &mut dyn FnMut(Snapshot),
 ) -> Result<Done, String> {
     let p = req.inst.paths();
@@ -311,11 +322,15 @@ fn portable_tools(
         }
         jobs.update(|s| s.log.push("Running: GoCoverify (with settings from the portable folder)".into()));
         let done = follow(jobs, cmd, changed)?;
-        if done.stopped || done.code != Some(0) {
+        if done.stopped {
             return Ok(done);
         }
+        // The configurator didn't start this one, so it can't say which tool it was.
+        if done.code != Some(0) {
+            return Err(tool_failed("GoCoverify", tool_said("GoCoverify", &done.log)));
+        }
     }
-    follow(jobs, command(req, toml, temp, &["--only-tools", "--no-delta-plugin", "--no-gocoverify"]), changed)
+    follow(jobs, command(&["--only-tools", "--no-delta-plugin", "--no-gocoverify"]), changed)
 }
 
 /// The tool leaves this with the settings, but the game looks with the saves.
@@ -343,18 +358,36 @@ fn explain(d: &Done) -> String {
     if d.log.iter().any(|l| l.contains("elevated privileges")) {
         return "MOMW Configurator refuses to run with administrator rights. Start this app normally.".into();
     }
+    if d.log.iter().any(|l| l.contains("There was a problem getting mod list data")) {
+        return "The mod list couldn't be fetched from Modding-OpenMW.com. Check your internet connection and try again. The messages are below.".into();
+    }
     if let Some((tool, why)) = tool_error(&d.log) {
-        return match why {
-            Some(why) if why.contains("error while loading shared libraries") => format!(
-                "{tool} failed: {why} This copy of OpenMW needs a library that isn't in its folder or on this \
-                 computer. Use the Linux download from openmw.org, which brings its own. The messages are below."
-            ),
-            Some(why) => format!("{tool} failed: {why} The messages are below."),
-            None => format!("{tool} failed. The messages are below."),
-        };
+        return tool_failed(&tool, why);
     }
     let code = d.code.map_or("unknown".into(), |c| c.to_string());
     format!("MOMW Configurator or one of its tools failed (code {code}). The messages are below.")
+}
+
+fn tool_failed(tool: &str, why: Option<String>) -> String {
+    match why {
+        Some(why) if why.contains("error while loading shared libraries") => format!(
+            "{tool} failed: {why} This copy of OpenMW needs a library that isn't in its folder or on this \
+             computer. Use the Linux download from openmw.org, which brings its own. The messages are below."
+        ),
+        Some(why) => match missing_plugin(&why) {
+            Some(plugin) => format!(
+                "{tool} stopped because {plugin} isn't installed, although the mod list uses it. The messages are below."
+            ),
+            None => format!("{tool} failed: {why} The messages are below."),
+        },
+        None => format!("{tool} failed. The messages are below."),
+    }
+}
+
+/// From GoCoverify's "content plugin A.esp: A.esp: file does not exist".
+fn missing_plugin(why: &str) -> Option<&str> {
+    let (name, rest) = why.split_once("content plugin ")?.1.split_once(": ")?;
+    rest.contains("file does not exist").then_some(name)
 }
 
 const TOOL_FAILED: &str = "There was an error running ";
@@ -363,11 +396,17 @@ const TOOL_FAILED: &str = "There was an error running ";
 /// start with the date; the tool's don't.
 fn tool_error(log: &[String]) -> Option<(String, Option<String>)> {
     let at = log.iter().rposition(|l| l.contains(TOOL_FAILED))?;
-    let tool = log[at].split_once(TOOL_FAILED)?.1.trim().to_string();
+    let tool = log[at].split_once(TOOL_FAILED)?.1.trim().trim_end_matches('!').to_string();
     let dated =
         |l: &str| l.len() > 4 && l.as_bytes()[..4].iter().all(u8::is_ascii_digit) && l.as_bytes()[4] == b'/';
-    let mut own: Vec<&str> = log[..at].iter().rev().take_while(|l| !dated(l)).map(|l| l.trim()).collect();
-    own.reverse();
+    let from = log[..at].iter().rposition(|l| dated(l)).map_or(0, |i| i + 1);
+    let why = tool_said(&tool, &log[from..at]);
+    Some((tool, why))
+}
+
+/// Why a tool failed, from its own messages.
+fn tool_said(tool: &str, log: &[String]) -> Option<String> {
+    let own: Vec<&str> = log.iter().map(|l| l.trim()).collect();
     // Only the last few: the error comes at the end.
     let own = &own[own.len().saturating_sub(5)..];
     let prefix = format!("{}:", tool.to_lowercase());
@@ -379,8 +418,7 @@ fn tool_error(log: &[String]) -> Option<(String, Option<String>)> {
         .map(|l| l.strip_prefix(prefix.as_str()).unwrap_or(l).trim().to_string())
         .collect();
     let why = why.join(" ");
-    let why = (!why.is_empty()).then(|| if why.ends_with(['.', ')', '!']) { why } else { format!("{why}.") });
-    Some((tool, why))
+    (!why.is_empty()).then(|| if why.ends_with(['.', ')', '!']) { why } else { format!("{why}.") })
 }
 
 /// Where the tools write their files for this list.

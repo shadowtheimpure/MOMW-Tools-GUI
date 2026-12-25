@@ -231,7 +231,7 @@
           <p><strong>Updating could make your saved games unplayable.</strong></p>
           <p>
             Version {updates.found[i.id].latest} is out. All lists share one version number, so it may not change this
-            list. You don't have to update.
+            list. You don't have to update{updates.found[i.id].saved ? ": Configure keeps using the version you have" : ""}.
           </p>
           <button disabled={!!job?.running || playingHere(i.id)} onclick={() => open("install", i.id)}>Update…</button>
         </div>

@@ -11,6 +11,7 @@
     type InstallSnapshot,
     type ListedInstance,
   } from "../api";
+  import { hasUpdate, updates } from "../updates.svelte";
 
   let { next, startWith = "" }: { next: (id: string) => void; startWith?: string } = $props();
 
@@ -163,6 +164,18 @@
         <h2>Set up OpenMW for this list</h2>
         {#if current.next === "install"}
           <div class="msg warn">Some mods aren't installed yet. Finish the Install step first.</div>
+        {/if}
+        {#if info?.listVersion}
+          <p class="muted">
+            Uses version {info.listVersion} of the list, which fits the mods you installed.
+            {#if hasUpdate(current)}Version {updates.found[current.id].latest} is out, but you don't have to update.{/if}
+          </p>
+        {:else if info && current.next !== "install" && hasUpdate(current)}
+          <div class="msg warn">
+            You have version {current.installedVersion}, but the app has no saved copy of its settings. Configure would use
+            the newest version, {updates.found[current.id].latest}, which may need mods you don't have. Update the list on
+            the Install screen first.
+          </div>
         {/if}
         <p class="muted">Your current settings are copied first, so you can go back.</p>
         <label class="tick">

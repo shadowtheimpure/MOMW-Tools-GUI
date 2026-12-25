@@ -5,6 +5,8 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use crate::saved::Saved;
+
 const SITE: &str = "https://modding-openmw.com";
 const MAX_BYTES: u64 = 20 * 1024 * 1024;
 
@@ -82,7 +84,7 @@ impl ListMod {
 
 const NOT_MODS: [&str; 3] = ["settings", "Tools", "FirstSteps"];
 
-fn parse_mods(json: &str) -> Result<Vec<ListMod>, String> {
+pub(crate) fn parse_mods(json: &str) -> Result<Vec<ListMod>, String> {
     #[derive(Deserialize)]
     struct Raw {
         category: String,
@@ -125,6 +127,28 @@ pub fn mods(slug: &str) -> Result<Vec<ListMod>, String> {
     parse_mods(&get(&format!("/api/lists/{slug}"))?)
 }
 
+/// Whether this is what MOMW Configurator expects.
+pub fn is_configs(json: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(json).is_ok_and(|v| v["openmw_cfg"].is_object())
+}
+
+/// Everything about one list that Install and Configure need, in one version.
+pub fn fetch(slug: &str) -> Result<Saved, String> {
+    if !is_slug(slug) {
+        return Err("That isn't a mod list name.".into());
+    }
+    let (of_mods, mods) = get_with_version(&format!("/api/lists/{slug}"))?;
+    let (version, configs) = get_with_version(&format!("/api/cfg-generator/{slug}"))?;
+    let version = version.ok_or("Modding-OpenMW.com didn't say which version its lists are at.")?;
+    if of_mods.as_ref() != Some(&version) {
+        return Err("Modding-OpenMW.com is being updated right now. Try again in a few minutes.".into());
+    }
+    if parse_mods(&mods)?.is_empty() || !is_configs(&configs) {
+        return Err("This mod list couldn't be understood.".into());
+    }
+    Ok(Saved { mod_list: slug.into(), version, configs, mods })
+}
+
 /// Counts what umo would install. It skips the same categories.
 fn count_mods(json: &str) -> Result<usize, String> {
     let steps: Vec<Step> =
@@ -162,7 +186,7 @@ pub fn latest() -> Result<(String, Vec<ModList>), String> {
 }
 
 /// Mod names by Nexus game and mod number.
-fn parse_names(json: &str) -> HashMap<(String, String), String> {
+pub fn parse_names(json: &str) -> HashMap<(String, String), String> {
     let steps: Vec<Step> = serde_json::from_str(json).unwrap_or_default();
     let found = steps.into_iter().filter_map(|s| {
         let name = s.name?;

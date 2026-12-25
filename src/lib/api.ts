@@ -262,6 +262,8 @@ export interface UpdateInfo {
   id: string;
   status: "current" | "available" | "gone" | "unknown";
   latest: string;
+  /** Configure can keep using the installed version. */
+  saved: boolean;
 }
 
 /** A portable folder that was started but not finished. */
@@ -285,6 +287,8 @@ export interface ConfigureState {
   launcher: string | null;
   /** MOMW Configurator's customization files that Configure also applies. */
   customizations: CustomFile[];
+  /** The list's version that Configure uses. Null: the newest one. */
+  listVersion: string | null;
 }
 
 /** A momw-customizations.toml, such as Wraithguard writes. */

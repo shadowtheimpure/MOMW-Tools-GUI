@@ -85,6 +85,7 @@ The [customizing guide](docs/CUSTOMIZING.md) explains how to do this, step by st
 - Add your own mods, several at once, from `.zip`, `.7z` and `.rar` files.
 - Choose where your own mods load, drag them into order, and remove them again.
 - Check for list updates.
+- Stay on the version of a list you have. Configure keeps using it until you update.
 
 ### Managing lists and the app
 

@@ -94,7 +94,14 @@ fn nothing_runs_if_a_file_is_missing() {
     let t = new("");
     fs::remove_file(t.t.0.join("pb/Morrowind/Morrowind.ini")).unwrap();
     let pack = t.t.0.join("pack");
-    let req = Request { inst: &t.inst, platform: &t.platform, pack_dir: &pack, navmesh: false, skip: None };
+    let req = Request {
+        inst: &t.inst,
+        platform: &t.platform,
+        pack_dir: &pack,
+        navmesh: false,
+        skip: None,
+        saved: None,
+    };
     let e = run(&t.jobs, &req, &mut |_| {}).unwrap_err();
     assert!(e.contains("Morrowind.ini"), "{e}");
     assert!(backup::list(&t.inst).is_empty());
@@ -105,7 +112,14 @@ fn a_failed_run_keeps_the_old_settings() {
     // Not a real program, so it can't start.
     let t = new("not a program");
     let pack = t.t.0.join("pack");
-    let req = Request { inst: &t.inst, platform: &t.platform, pack_dir: &pack, navmesh: false, skip: None };
+    let req = Request {
+        inst: &t.inst,
+        platform: &t.platform,
+        pack_dir: &pack,
+        navmesh: false,
+        skip: None,
+        saved: None,
+    };
     let o = run(&t.jobs, &req, &mut |_| {}).unwrap();
     assert!(!o.ok && o.message.contains("put back"), "{o:?}");
     assert_eq!(fs::read_to_string(t.t.0.join("pb/config/settings.cfg")).unwrap(), "mine");
@@ -207,7 +221,17 @@ fn real_configure() {
     if let Some(p) = &plan {
         crate::skip::save(&inst, &p.off).unwrap();
     }
-    let req = Request { inst: &inst, platform: &platform, pack_dir: &pack, navmesh, skip: plan.as_ref() };
+    // MOMW_TEST_SAVED: a saved copy of the list to use instead of the site.
+    let saved = var("MOMW_TEST_SAVED").ok();
+    let saved = saved.map(|f| serde_json::from_slice(&fs::read(f).unwrap()).unwrap());
+    let req = Request {
+        inst: &inst,
+        platform: &platform,
+        pack_dir: &pack,
+        navmesh,
+        skip: plan.as_ref(),
+        saved: saved.as_ref(),
+    };
     let mut events = 0;
     let o = run(&jobs, &req, &mut |_| events += 1).unwrap();
     drop(running);
@@ -262,6 +286,28 @@ fn says_what_a_tool_said() {
         ("Lumenaire", "active plugin \"Gone.esp\" was not found in OpenMW data directories.")
     );
     assert!(tool_error(&log(&["2026/12/10 Fetching mod list configs"])).is_none());
+    // As the real one writes it, for Standard lists.
+    let real = log(&[
+        "2026/12/25 12:03:57 Running: GoCoverify!",
+        "gocoverify: content plugin A.esp: A.esp: file does not exist",
+        "2026/12/25 12:03:57 There was an error running GoCoverify!",
+    ]);
+    let e = explain(&Done { code: Some(1), stopped: false, log: real });
+    assert!(e.starts_with("GoCoverify stopped because A.esp isn't installed"), "{e}");
+    let offline =
+        log(&["2026/12/25 12:04:10 There was a problem getting mod list data", "2026/12/25 12:04:10 Get"]);
+    let e = explain(&Done { code: Some(1), stopped: false, log: offline });
+    assert!(e.contains("internet connection"), "{e}");
+    // Started by the app itself, from a user's report. The mods were older than the list.
+    let plugin = log(&[
+        "Using groundcoverify config /g/state/groundcoverify.toml",
+        "gocoverify: content plugin S3maphore.esp: S3maphore.esp: file does not exist",
+    ]);
+    let e = tool_failed("GoCoverify", tool_said("GoCoverify", &plugin));
+    assert_eq!(
+        e,
+        "GoCoverify stopped because S3maphore.esp isn't installed, although the mod list uses it. The messages are below."
+    );
 }
 
 #[test]
@@ -308,6 +354,7 @@ fn turned_off_flames_are_skipped() {
             pack_dir: &pack,
             navmesh: false,
             skip: Some(&plan),
+            saved: None,
         };
         let cmd = command(&req, Path::new("c.toml"), Path::new("tmp"), &[]);
         cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>()
